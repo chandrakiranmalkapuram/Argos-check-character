@@ -113,7 +113,7 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
         <div>
-          <strong>Operational Principle:</strong> A contribution records a reported observation, not guaranteed proof of a universal pronunciation rule. Newly submitted reports are immediately persisted and shared with all workers as unverified community reports until corroborated.
+          <strong>Operational Principle:</strong> A contribution records a reported observation, not guaranteed proof of a universal pronunciation rule. Newly submitted reports are published straight away and used in suggestions for everyone. Reports flagged by 3 different people are hidden automatically.
         </div>
       </div>
 

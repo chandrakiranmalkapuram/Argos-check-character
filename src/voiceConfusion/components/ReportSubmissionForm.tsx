@@ -232,8 +232,8 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
         </svg>
         <div style={{ fontSize: '0.8125rem', color: 'var(--blue-900, #1e3a8a)', lineHeight: 1.45 }}>
           <strong>Reported Observation:</strong> A contribution records a reported stockroom observation,
-          not guaranteed proof of a universal pronunciation rule. Newly submitted reports are immediately
-          saved to the shared database and visible to all visitors as unverified community reports until independently corroborated.
+          not guaranteed proof of a universal pronunciation rule. Newly submitted reports are published
+          straight away and used in suggestions for everyone. Reports flagged by 3 different people are hidden automatically.
         </div>
       </div>
 

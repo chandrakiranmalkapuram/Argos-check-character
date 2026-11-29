@@ -32,6 +32,10 @@ import type {
   MagicLinkResponse
 } from './types.ts';
 
+/** Shown after a new report is saved: the database auto-approves every new report. */
+export const PUBLISHED_REPORT_MESSAGE =
+  'Location correction published! It is now visible to everyone and used in suggestions straight away.';
+
 /**
  * Authoritative initial seed observations.
  * 
@@ -533,7 +537,11 @@ export async function submitLocationCorrection(
           is_duplicate: Boolean(res.is_duplicate),
           is_corroboration: Boolean(res.is_duplicate),
           is_new_confirmation: res.is_new_confirmation !== undefined ? Boolean(res.is_new_confirmation) : undefined,
-          message: typeof res.message === 'string' ? res.message : 'Location correction shared successfully!',
+          // New reports are auto-approved by the database trigger; the RPC's own text still
+          // calls them "unverified", so report the real outcome. Corroboration messages pass through.
+          message: res.is_duplicate
+            ? typeof res.message === 'string' ? res.message : 'Existing observation found.'
+            : PUBLISHED_REPORT_MESSAGE,
           report: res.id ? (res as unknown as VoiceConfusionReport) : undefined
         };
       }
