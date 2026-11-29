@@ -97,10 +97,10 @@ describe('Milestone 1: Characterisation Tests', () => {
 
     it('snapshots relative location suffixes (+ and -)', () => {
       const relCases: Record<string, { spokenText: string; checkChar: string }> = {
-        '10A+': { spokenText: 'AFTER ONE ZERO ALPHA', checkChar: 'VICTOR' },
-        '10A-': { spokenText: 'BEFORE ONE ZERO ALPHA', checkChar: 'BRAVO' },
-        '01M+': { spokenText: 'AFTER ZERO ONE MIKE', checkChar: 'DELTA' },
-        '01M-': { spokenText: 'BEFORE ZERO ONE MIKE', checkChar: 'JULIET' }
+        '10A+': { spokenText: 'ONE ZERO AFTER ALPHA', checkChar: 'VICTOR' },
+        '10A-': { spokenText: 'ONE ZERO BEFORE ALPHA', checkChar: 'BRAVO' },
+        '01M+': { spokenText: 'ZERO ONE AFTER MIKE', checkChar: 'DELTA' },
+        '01M-': { spokenText: 'ZERO ONE BEFORE MIKE', checkChar: 'JULIET' }
       };
 
       for (const [code, expected] of Object.entries(relCases)) {

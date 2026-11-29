@@ -229,10 +229,10 @@ describe('Milestone 2: Grammar, Tokenizer, and Check Index', () => {
       expect(cpTokens.map(t => t.word)).toEqual(['COLLECTION POINT', 'ONE', 'ZERO']);
       expect(cpTokens[0].type).toBe('zone');
 
-      // Relative +: 10A+ -> AFTER ONE ZERO ALPHA
+      // Relative +: 10A+ -> ONE ZERO AFTER ALPHA
       const plusTokens = tokenizeStoreLocation('10A+');
-      expect(plusTokens.map(t => t.word)).toEqual(['AFTER', 'ONE', 'ZERO', 'ALPHA']);
-      expect(plusTokens[0].type).toBe('relative_marker');
+      expect(plusTokens.map(t => t.word)).toEqual(['ONE', 'ZERO', 'AFTER', 'ALPHA']);
+      expect(plusTokens[2].type).toBe('relative_marker');
     });
   });
 

@@ -103,25 +103,19 @@ export function tokenizeStoreLocation(rawInput: string): SpokenToken[] {
     return tokens;
   }
 
-  // 4. Relative location markers (+ / -)
-  if (lastChar === '+') {
-    const tokens: SpokenToken[] = [
-      { word: 'AFTER', type: 'relative_marker', rawChar: '+' }
-    ];
-    for (let i = 0; i < Math.min(3, chars.length); i++) {
-      tokens.push({ word: baseWords[i], type: getTokenType(baseWords[i]), rawChar: chars[i] });
-    }
-    return tokens;
-  }
-
-  if (lastChar === '-') {
-    const tokens: SpokenToken[] = [
-      { word: 'BEFORE', type: 'relative_marker', rawChar: '-' }
-    ];
-    for (let i = 0; i < Math.min(3, chars.length); i++) {
-      tokens.push({ word: baseWords[i], type: getTokenType(baseWords[i]), rawChar: chars[i] });
-    }
-    return tokens;
+  // 4. Relative location markers (+ / -), spoken between aisle and bay as pickers hear them:
+  //    28X- -> TWO EIGHT BEFORE X-RAY, 10A+ -> ONE ZERO AFTER ALPHA
+  if ((lastChar === '+' || lastChar === '-') && chars.length >= 3) {
+    const marker: SpokenToken =
+      lastChar === '+'
+        ? { word: 'AFTER', type: 'relative_marker', rawChar: '+' }
+        : { word: 'BEFORE', type: 'relative_marker', rawChar: '-' };
+    const charToken = (i: number): SpokenToken => ({
+      word: baseWords[i],
+      type: getTokenType(baseWords[i]),
+      rawChar: chars[i]
+    });
+    return [charToken(0), charToken(1), marker, charToken(2)];
   }
 
   // 5. Zone prefixes: J, S, L, Z

@@ -61,7 +61,7 @@ export interface CandidateSuggestion {
 interface AcousticSubstitution {
   source: string;
   target: string;
-  type: 'prefix' | 'digit_pair' | 'letter_pair' | 'transposition';
+  type: 'prefix' | 'digit_pair' | 'digit' | 'letter_pair' | 'relative_marker' | 'transposition';
   reason: string;
   points: number;
 }
@@ -176,8 +176,88 @@ const DOCUMENTED_HEURISTICS: readonly AcousticSubstitution[] = [
     type: 'letter_pair',
     reason: 'Bilabial plosive consonant confusion: "BRAVO" heard as "PAPA"',
     points: 160
+  },
+
+  // 4. Added from community reports submitted Nov 2026
+  {
+    // 27GO voiced, J7AO found
+    source: '2',
+    target: 'J',
+    type: 'prefix',
+    reason: 'Community report 27GO -> J7AO: spoken "JEWELLERY" recognised as "TWO"',
+    points: 260
+  },
+  {
+    source: 'J',
+    target: '2',
+    type: 'prefix',
+    reason: 'Community report 27GO -> J7AO: "JEWELLERY" and "TWO" confused at the start of the code',
+    points: 220
+  },
+  {
+    // 26ZF voiced, 36CF found
+    source: '2',
+    target: '3',
+    type: 'digit',
+    reason: 'Community report 26ZF -> 36CF: "THREE" recognised as "TWO" (both open with a T sound)',
+    points: 200
+  },
+  {
+    source: '3',
+    target: '2',
+    type: 'digit',
+    reason: 'Community report 26ZF -> 36CF: "TWO" and "THREE" confused (both open with a T sound)',
+    points: 180
+  },
+  {
+    // 27GO -> J7AO and seed 16ZG -> 16JA both show GOLF voiced where ALPHA was found
+    source: 'G',
+    target: 'A',
+    type: 'letter_pair',
+    reason: 'Community reports 27GO -> J7AO and 16ZG -> 16JA: "ALPHA" recognised as "GOLF"',
+    points: 200
+  },
+  {
+    source: 'A',
+    target: 'G',
+    type: 'letter_pair',
+    reason: 'Community reports 27GO -> J7AO and 16ZG -> 16JA: "ALPHA" and "GOLF" confused',
+    points: 160
+  },
+  {
+    source: 'Z',
+    target: 'C',
+    type: 'letter_pair',
+    reason: 'Community report 26ZF -> 36CF: "CHARLIE" recognised as "ZULU"',
+    points: 160
+  },
+  {
+    source: 'Z',
+    target: 'J',
+    type: 'letter_pair',
+    reason: 'Seed observation 16ZG -> 16JA: "JULIET" recognised as "ZULU"',
+    points: 160
+  },
+  {
+    // 28X- voiced, 28BX found: "TWO EIGHT BRAVO X-RAY" recognised as "TWO EIGHT BEFORE X-RAY"
+    source: '-',
+    target: 'B',
+    type: 'relative_marker',
+    reason: 'Community report 28X- -> 28BX: spoken "BRAVO" recognised as the relative marker "BEFORE"',
+    points: 300
+  },
+  {
+    // Not yet reported; same sound shape as BRAVO/BEFORE (ALPHA/AFTER share the opening "AF/AL")
+    source: '+',
+    target: 'A',
+    type: 'relative_marker',
+    reason: 'Predicted by analogy with 28X- -> 28BX: spoken "ALPHA" may be recognised as the relative marker "AFTER" (not yet reported)',
+    points: 200
   }
 ];
+
+/** Moves combined in the two-step pass (one prefix/digit change + one letter change). */
+const COMBINED_STEP_POINTS = 150;
 
 /**
  * Checks whether a candidate code is a valid warehouse location format.
@@ -471,6 +551,103 @@ export function rankCandidatesForLocation(
             `Documented phonetic heuristic: ${h.reason} at position ${pos + 1}.`
           );
         }
+      }
+    }
+  }
+
+  // Single digit substitution inside the aisle number (e.g. TWO <-> THREE)
+  for (let pos = 0; pos < 4; pos++) {
+    const charAtPos = inputCode[pos];
+    if (!/\d/.test(charAtPos ?? '')) continue;
+    for (const h of DOCUMENTED_HEURISTICS.filter(x => x.type === 'digit' && x.source === charAtPos)) {
+      const candidateCode = inputCode.substring(0, pos) + h.target + inputCode.substring(pos + 1);
+      if (isSyntacticallyValidCode(candidateCode)) {
+        const sameCheck = inputCheckInfo.checkChar === getCandidateCheckInfo(candidateCode).checkChar;
+        addOrUpdateCandidate(
+          candidateCode,
+          {
+            type: 'inferred_heuristic',
+            acousticHeuristic: h.points,
+            formatValidityBoost: 100,
+            checkCharCollisionBoost: sameCheck ? 120 : 0
+          },
+          'Possible match — community evidence/heuristic',
+          'medium',
+          `Documented digit heuristic: ${h.reason} at position ${pos + 1}.`
+        );
+      }
+    }
+  }
+
+  // Relative marker confusion (e.g. 28X- "TWO EIGHT BEFORE X-RAY" -> 28BX "TWO EIGHT BRAVO X-RAY").
+  // The marker word sits where the bay letter is spoken, so the bay letter moves to the shelf slot.
+  const relativeMatch = /^(\d\d)([A-Z])([+-])$/.exec(inputCode);
+  if (relativeMatch) {
+    const [, aisle, letter, marker] = relativeMatch;
+    for (const h of DOCUMENTED_HEURISTICS.filter(x => x.type === 'relative_marker' && x.source === marker)) {
+      const candidateCode = `${aisle}${h.target}${letter}`;
+      if (isSyntacticallyValidCode(candidateCode)) {
+        const sameCheck = inputCheckInfo.checkChar === getCandidateCheckInfo(candidateCode).checkChar;
+        addOrUpdateCandidate(
+          candidateCode,
+          {
+            type: 'inferred_heuristic',
+            acousticHeuristic: h.points,
+            formatValidityBoost: 100,
+            sameAisleBoost: 150,
+            checkCharCollisionBoost: sameCheck ? 120 : 0
+          },
+          'Possible match — community evidence/heuristic',
+          h.reason.startsWith('Predicted') ? 'low' : 'medium',
+          `Documented relative-marker heuristic: ${h.reason}.`
+        );
+      }
+    }
+  }
+
+  // Two-step pass: one start-of-code change (prefix or digit) plus one letter change,
+  // e.g. 27GO -> J7AO (TWO->JEWELLERY and GOLF->ALPHA), 26ZF -> 36CF (TWO->THREE and ZULU->CHARLIE).
+  {
+    type Move = { pos: number; target: string; reason: string };
+    const leadMoves: Move[] = [];
+    const letterMoves: Move[] = [];
+
+    for (const h of DOCUMENTED_HEURISTICS) {
+      if (h.type === 'prefix' && h.source.length === 1 && inputCode[0] === h.source) {
+        leadMoves.push({ pos: 0, target: h.target, reason: h.reason });
+      }
+      if (h.type === 'digit') {
+        for (let pos = 0; pos < 2; pos++) {
+          if (inputCode[pos] === h.source) leadMoves.push({ pos, target: h.target, reason: h.reason });
+        }
+      }
+      if (h.type === 'letter_pair' && h.source.length === 1) {
+        for (let pos = 2; pos < 4; pos++) {
+          if (inputCode[pos] === h.source) letterMoves.push({ pos, target: h.target, reason: h.reason });
+        }
+      }
+    }
+
+    for (const lead of leadMoves) {
+      for (const letter of letterMoves) {
+        const chars = inputCode.split('');
+        chars[lead.pos] = lead.target;
+        chars[letter.pos] = letter.target;
+        const candidateCode = chars.join('');
+        if (!isSyntacticallyValidCode(candidateCode)) continue;
+        const sameCheck = inputCheckInfo.checkChar === getCandidateCheckInfo(candidateCode).checkChar;
+        addOrUpdateCandidate(
+          candidateCode,
+          {
+            type: 'inferred_heuristic',
+            acousticHeuristic: COMBINED_STEP_POINTS,
+            formatValidityBoost: 100,
+            checkCharCollisionBoost: sameCheck ? 120 : 0
+          },
+          'Possible match — community evidence/heuristic',
+          'low',
+          `Documented two-step heuristic: ${lead.reason}; and ${letter.reason}.`
+        );
       }
     }
   }

@@ -90,8 +90,8 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
 
       {/* Quick Example Pills */}
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--slate-500)' }}>Try Seed Pairs:</span>
-        {['08MN', '16ZG', '81ZE', '01MM', '10AK', '99ZZ'].map(ex => (
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--slate-500)' }}>Try Reported Pairs:</span>
+        {['08MN', '16ZG', '81ZE', '01MM', '28X-', '27GO', '26ZF', '10AK', '99ZZ'].map(ex => (
           <button
             key={ex}
             type="button"

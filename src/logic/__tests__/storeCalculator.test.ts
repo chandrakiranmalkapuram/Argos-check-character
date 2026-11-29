@@ -31,11 +31,11 @@ describe('Store Check Character Calculation', () => {
   it('correctly handles relative locations with + and - markers', () => {
     const after = calculateStoreCheckChar('10A+');
     expect(after.checkChar).toBe('VICTOR');
-    expect(after.spokenText).toBe('AFTER ONE ZERO ALPHA');
+    expect(after.spokenText).toBe('ONE ZERO AFTER ALPHA');
 
     const before = calculateStoreCheckChar('10A-');
     expect(before.checkChar).toBe('BRAVO');
-    expect(before.spokenText).toBe('BEFORE ONE ZERO ALPHA');
+    expect(before.spokenText).toBe('ONE ZERO BEFORE ALPHA');
   });
 
   it('correctly formats and calculates special stockroom zones', () => {
