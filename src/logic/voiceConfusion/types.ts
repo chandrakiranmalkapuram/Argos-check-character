@@ -85,6 +85,14 @@ export interface DifferentCheckReport {
   provenance?: ReportProvenance;
   details?: string;
   explanation: string;
+  /** Model-assessed phonetic distance between the two check words (model assessment, I6). */
+  checkWordDistance: number;
+  /**
+   * True when the two check words are model-similar (<= MODEL_SIMILAR_TOKEN_THRESHOLD).
+   * The check-character step may then accept the wrong word, so the headset may NOT reject it
+   * (field case: 28X- PAPA vs 28BX QUEBEC, distance 0.52).
+   */
+  checkWordsSoundAlike: boolean;
 }
 
 export interface ReportedPairEntry {

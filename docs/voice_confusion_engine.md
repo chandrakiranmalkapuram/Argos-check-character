@@ -20,6 +20,7 @@ In voice picking environments, operatives use headsets to receive pick instructi
 5. **Invariant I5 (Zero Fake Metrics)**: No fabricated percentages, arbitrary score scales, or false confidence figures are generated or displayed.
 6. **Invariant I6 (Phonetic Assessment Integrity)**: All phonetic distances are derived deterministically from the articulatory feature distance table and labelled as model assessment (not physical acoustic measurements).
 7. **Invariant I7 (Different-Check Isolation)**: Any community report where the reported code has a different check character is strictly partitioned into Section (e) (*"Reported confusions with a different check character: the headset would normally reject these"*). It is never permitted into the ranked candidate tiers.
+   - **Sound-alike check words**: "would normally reject" assumes the check word itself is heard correctly. When the two check words are model-similar (distance $\le$ `MODEL_SIMILAR_TOKEN_THRESHOLD`), the report is flagged `checkWordsSoundAlike`, listed first, and explained as *"the check-character step may NOT catch this mistake"*. Field case: `28X-` (check `PAPA`) reported as found at `28BX` (check `QUEBEC`); `PAPA` / `QUEBEC` = 0.52. These reports still never enter the ranked tiers.
 
 ---
 

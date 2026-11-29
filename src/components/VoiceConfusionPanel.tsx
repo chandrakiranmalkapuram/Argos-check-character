@@ -187,6 +187,7 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   const possibleMatches = suggestionResult.candidates.filter(c => c.tier === 'tier3_possible');
   const reportedPairs = suggestionResult.reportedPairs || [];
   const differentCheckReports = suggestionResult.differentCheckCommunityReports || [];
+  const soundAlikeCheckCount = differentCheckReports.filter(d => d.checkWordsSoundAlike).length;
   const isSpecialFacilityInput =
     suggestionResult.parsed?.kind === 'supported' &&
     suggestionResult.parsed.pattern === 'cash_office_collection_point';
@@ -466,6 +467,11 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
           <summary className="vc-disclosure-summary">
             <span className="vc-disclosure-title">
               Reported confusions with a different check character: the headset would normally reject these ({differentCheckReports.length})
+              {soundAlikeCheckCount > 0 && (
+                <span className="vc-badge vc-badge--check-sound-alike" style={{ marginLeft: '0.5rem' }}>
+                  {soundAlikeCheckCount} with sound-alike check words
+                </span>
+              )}
             </span>
             <svg className="vc-disclosure-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
               <polyline points="6 9 12 15 18 9" />
@@ -480,6 +486,14 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
                     <span className="vc-badge vc-badge--diff-check">
                       Check: {diff.reportedCheckChar} (different check character)
                     </span>
+                    {diff.checkWordsSoundAlike && (
+                      <span
+                        className="vc-badge vc-badge--check-sound-alike"
+                        title={`${diff.inputCheckChar} and ${diff.reportedCheckChar} sound alike, so the headset may accept the wrong check word`}
+                      >
+                        Check words sound alike: headset may not catch this
+                      </span>
+                    )}
                   </div>
                   <p className="vc-diff-check-explanation">{diff.explanation}</p>
                   {diff.provenance !== 'seed_observation' && diff.details && (

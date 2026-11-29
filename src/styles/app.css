@@ -1352,6 +1352,14 @@ body {
   border: 1px solid #fecaca;
 }
 
+/* Check words sound alike: the check step may not catch the mistake */
+.vc-badge--check-sound-alike {
+  background: #991b1b;
+  color: #ffffff;
+  border: 1px solid #7f1d1d;
+  font-weight: 700;
+}
+
 /* Token Alignment */
 .vc-alignment-container {
   background: var(--slate-50);

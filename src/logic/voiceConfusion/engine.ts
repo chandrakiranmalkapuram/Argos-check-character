@@ -6,7 +6,7 @@ import {
   compareGappedAlignment,
   type TokenAlignmentPair
 } from './phonetics/comparators.ts';
-import { MODEL_SIMILAR_TOKEN_THRESHOLD } from './phonetics/tokenDistanceTable.ts';
+import { MODEL_SIMILAR_TOKEN_THRESHOLD, getFastTokenDistance } from './phonetics/tokenDistanceTable.ts';
 import { SEED_REFERENCE_OBSERVATIONS } from './seedObservations.ts';
 import type {
   VoiceConfusionReport,
@@ -271,6 +271,27 @@ export function deduplicateReports(
   return Array.from(map.values());
 }
 
+/**
+ * Explains a different-check report. When the two check words are model-similar, the
+ * check-character step is not a reliable safety net: the headset may accept the wrong word
+ * (field case: 28X- expects PAPA, 28BX label reads QUEBEC; model distance 0.52).
+ */
+function describeCheckWordRisk(
+  reportedLocation: string,
+  reportedCheckChar: string,
+  inputLocation: string,
+  inputCheckChar: string,
+  directionNote: string
+): Pick<DifferentCheckReport, 'explanation' | 'checkWordDistance' | 'checkWordsSoundAlike'> {
+  const checkWordDistance = getFastTokenDistance(inputCheckChar, reportedCheckChar);
+  const checkWordsSoundAlike = checkWordDistance <= MODEL_SIMILAR_TOKEN_THRESHOLD;
+  const base = `Reported location ${reportedLocation}${directionNote} has check character '${reportedCheckChar}' while ${inputLocation} has '${inputCheckChar}'.`;
+  const explanation = checkWordsSoundAlike
+    ? `${base} These check words sound alike (model assessment: distance ${checkWordDistance.toFixed(2)}), so the check-character step may NOT catch this mistake.`
+    : `${base} The discrepancy would normally be rejected by the check-character step.`;
+  return { explanation, checkWordDistance, checkWordsSoundAlike };
+}
+
 export function suggestConfusions(
   location: string,
   options?: SuggestionOptions
@@ -381,7 +402,7 @@ export function suggestConfusions(
           reportCount: rep.confirmations_count || 1,
           provenance: rep.provenance,
           details: rep.details ?? undefined,
-          explanation: `Reported location ${repFound} has check character '${foundCalc.checkChar}' while ${normalized} has '${targetCheckChar}'. The discrepancy would normally be rejected by the check-character step.`
+          ...describeCheckWordRisk(repFound, foundCalc.checkChar, normalized, targetCheckChar, '')
         });
       }
     }
@@ -424,7 +445,7 @@ export function suggestConfusions(
           reportedCheckChar: voicedCalc.checkChar,
           reportCount: rep.confirmations_count || 1,
           details: rep.details ?? undefined,
-          explanation: `Reported location ${repVoiced} (reverse direction) has check character '${voicedCalc.checkChar}' while ${normalized} has '${targetCheckChar}'. The discrepancy would normally be rejected by the check-character step.`
+          ...describeCheckWordRisk(repVoiced, voicedCalc.checkChar, normalized, targetCheckChar, ' (reverse direction)')
         });
       }
     }
@@ -556,7 +577,10 @@ export function suggestConfusions(
     spokenText: inputSpokenText,
     candidates: allVisibleCandidates,
     reportedPairs: Array.from(reportedPairsMap.values()),
-    differentCheckCommunityReports: Array.from(differentCheckReportsMap.values()),
+    // Sound-alike check words first: those are the ones the headset may not catch.
+    differentCheckCommunityReports: Array.from(differentCheckReportsMap.values()).sort(
+      (a, b) => Number(b.checkWordsSoundAlike) - Number(a.checkWordsSoundAlike)
+    ),
     totalCheckedLocations: peerCodes.length
   };
 }
