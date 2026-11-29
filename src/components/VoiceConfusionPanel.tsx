@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { suggestConfusions } from '../logic/voiceConfusion/engine.ts';
 import { parseLocationCode } from '../logic/voiceConfusion/grammar.ts';
 import { fetchEvidenceForLocation } from '../voiceConfusion/evidenceAdapter.ts';
+import { isRelativeLocationCode } from '../logic/voiceConfusion/foundLocations.ts';
+import { FoundLocationsSection } from './FoundLocationsSection.tsx';
 import type {
   SuggestionResult,
   ConfusionCandidate,
@@ -130,6 +132,42 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
 
   if (!committedLocation) {
     return null;
+  }
+
+  // State: relative code (e.g. 28X-) — often a mis-heard location, so list where the item could be
+  if (isRelativeLocationCode(committedLocation)) {
+    return (
+      <section
+        className={`vc-panel vc-panel--mobile-disclosure ${isMobileExpanded ? 'vc-panel--mobile-expanded' : ''}`}
+        aria-labelledby="vc-panel-heading"
+        role="region"
+      >
+        <button
+          type="button"
+          className="vc-mobile-summary"
+          aria-expanded={isMobileExpanded}
+          aria-controls="voice-confusion-panel-details"
+          onClick={() => setIsMobileExpanded(expanded => !expanded)}
+        >
+          Voice confusion: Where could the item be? · Tap to review
+        </button>
+        <div className="vc-panel-content" id="voice-confusion-panel-details">
+          <div className="vc-panel-header">
+            <div className="vc-panel-title-group">
+              <h3 id="vc-panel-heading" className="vc-panel-title">
+                Voice Confusion Risk Analysis
+              </h3>
+              <span className="vc-panel-subtitle">Unreferenced relative location</span>
+            </div>
+          </div>
+          <FoundLocationsSection
+            location={committedLocation}
+            onSelectLocation={onSelectLocation}
+            onOpenVoiceConfusionReports={onOpenVoiceConfusionReports}
+          />
+        </div>
+      </section>
+    );
   }
 
   // State: Unsupported or invalid input

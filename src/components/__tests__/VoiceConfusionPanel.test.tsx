@@ -800,3 +800,16 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
     });
   });
 });
+
+describe('Relative codes: where could the item be?', () => {
+  afterEach(() => cleanup());
+
+  it('shows possible locations for 28X- with 28BX listed', async () => {
+    render(<VoiceConfusionPanel currentLocation="28X-" debounceMs={0} />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Where could the item be/ })).toBeTruthy();
+    });
+    expect(screen.getAllByText('28BX').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
