@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { VoiceConfusionPanel } from '../VoiceConfusionPanel.tsx';
 import * as adapterModule from '../../voiceConfusion/evidenceAdapter.ts';
 import * as engineModule from '../../logic/voiceConfusion/engine.ts';
 import type { VoiceConfusionReport } from '../../voiceConfusion/types.ts';
+import { buildStoreCheckIndex } from '../../logic/voiceConfusion/checkIndex.ts';
+import { buildTokenDistanceMatrix } from '../../logic/voiceConfusion/phonetics/tokenDistanceTable.ts';
+
+// The first engine call builds the 86,520-code check index and token distance matrix.
+// Under a parallel full-suite run that can exceed waitFor's 1s default, which made the first
+// test in this file flaky. Build the caches once up front so every test measures UI, not warm-up.
+beforeAll(() => {
+  buildStoreCheckIndex();
+  buildTokenDistanceMatrix('nato');
+});
 
 describe('Milestone 6: VoiceConfusionPanel Component', () => {
   beforeEach(() => {
@@ -820,5 +830,17 @@ describe('Relative codes: where could the item be?', () => {
     expect(summary.closest('section')?.className).toContain('vc-panel--mobile-expanded');
     fireEvent.click(summary);
     expect(summary.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('Relative codes: "Found it?" reporting', () => {
+  afterEach(() => cleanup());
+
+  it('calls onReportFoundLocation with the voiced code', async () => {
+    const onReport = vi.fn();
+    render(<VoiceConfusionPanel currentLocation="28X-" debounceMs={0} onReportFoundLocation={onReport} />);
+    const btn = await screen.findByRole('button', { name: /Found it\? Report where the item really was/ });
+    fireEvent.click(btn);
+    expect(onReport).toHaveBeenCalledWith('28X-');
   });
 });

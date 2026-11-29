@@ -15,6 +15,8 @@ export interface VoiceConfusionPanelProps {
   currentLocation: string;
   onSelectLocation?: (location: string) => void;
   onOpenVoiceConfusionReports?: (location: string) => void;
+  /** "Found it?" on relative codes: open the report form prefilled with the voiced code. */
+  onReportFoundLocation?: (voicedLocation: string) => void;
   debounceMs?: number;
 }
 
@@ -22,6 +24,7 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   currentLocation,
   onSelectLocation,
   onOpenVoiceConfusionReports,
+  onReportFoundLocation,
   debounceMs = 300
 }) => {
   // Committed location state debounced from input (default 300ms)
@@ -174,7 +177,7 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
           <FoundLocationsSection
             location={committedLocation}
             onSelectLocation={onSelectLocation}
-            onOpenVoiceConfusionReports={onOpenVoiceConfusionReports}
+            onReportFoundLocation={onReportFoundLocation ?? onOpenVoiceConfusionReports}
           />
         </div>
       </section>

@@ -11,15 +11,24 @@ import type { AuthUser } from './types.ts';
 interface VoiceConfusionViewProps {
   onSelectLocation?: (location: string) => void;
   initialLocationQuery?: string;
+  /** Opens a specific sub-tab, e.g. 'submit' from the calculator's "Found it?" link. */
+  initialTab?: SubTab;
 }
 
-type SubTab = 'search' | 'submit' | 'lookup' | 'my-reports' | 'moderator';
+export type SubTab = 'search' | 'submit' | 'lookup' | 'my-reports' | 'moderator';
 
 export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
   onSelectLocation,
-  initialLocationQuery = ''
+  initialLocationQuery = '',
+  initialTab = 'search'
 }) => {
-  const [activeTab, setActiveTab] = useState<SubTab>('search');
+  const [activeTab, setActiveTab] = useState<SubTab>(initialTab);
+  // Voiced code to prefill in the submission form
+  const [prefillVoiced, setPrefillVoiced] = useState(initialTab === 'submit' ? initialLocationQuery : '');
+  const openSubmit = (voiced?: string) => {
+    setPrefillVoiced(voiced ?? '');
+    setActiveTab('submit');
+  };
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authPrompt, setAuthPrompt] = useState<string | undefined>(undefined);
@@ -208,6 +217,8 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
 
       {activeTab === 'submit' && (
         <ReportSubmissionForm
+          key={prefillVoiced}
+          initialVoicedLocation={prefillVoiced}
           currentUser={currentUser}
           onOpenAuth={() => handleOpenAuth('Sign in with your email to track your submitted reports.')}
           onSuccessSubmission={() => setActiveTab('search')}
@@ -218,7 +229,7 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
         <UnreferencedZoneLookup
           initialCode={initialLocationQuery}
           onSelectLocation={onSelectLocation}
-          onRequestShareCorrection={() => setActiveTab('submit')}
+          onRequestShareCorrection={code => openSubmit(code)}
         />
       )}
 

@@ -3,6 +3,8 @@ import { rankCandidatesForLocation, type CandidateSuggestion } from '../../logic
 import { getPlainEnglishReason, getEvidenceLabel } from '../../logic/suggestionFormatters.ts';
 import { getAllActiveReports } from '../service.ts';
 import type { VoiceConfusionReport } from '../types.ts';
+import { isRelativeLocationCode } from '../../logic/voiceConfusion/foundLocations.ts';
+import { FoundLocationsSection } from '../../components/FoundLocationsSection.tsx';
 
 interface UnreferencedZoneLookupProps {
   initialCode?: string;
@@ -35,6 +37,8 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
   }, [inputCode, communityReports]);
 
   const cleanInput = inputCode.trim().toUpperCase().substring(0, 4);
+  // Relative codes (e.g. 28X-) use the "where could the item be" search instead of legacy ranking
+  const isRelative = cleanInput.length === 4 && isRelativeLocationCode(cleanInput);
 
   return (
     <div className="vc-card">
@@ -104,8 +108,16 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
         ))}
       </div>
 
+      {isRelative && (
+        <FoundLocationsSection
+          location={cleanInput}
+          onSelectLocation={onSelectLocation}
+          onReportFoundLocation={onRequestShareCorrection}
+        />
+      )}
+
       {/* Candidate Results */}
-      {cleanInput && candidates.length > 0 && (
+      {!isRelative && cleanInput && candidates.length > 0 && (
         <div className="vc-candidates-container">
           <div className="vc-suggestions-summary-bar" style={{ marginBottom: '1rem' }}>
             <span className="vc-suggestions-searched-label">
@@ -235,7 +247,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
       )}
 
       {/* No Results state for searched code */}
-      {cleanInput && candidates.length === 0 && (
+      {!isRelative && cleanInput && candidates.length === 0 && (
         <div className="vc-state-box" style={{ marginTop: '1rem' }} role="status">
           <span style={{ fontSize: '0.875rem', color: 'var(--slate-600)' }}>
             No candidate suggestions found for "{cleanInput}". Check the code format or share a new voice confusion report.

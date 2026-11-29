@@ -10,7 +10,8 @@ import type { VoiceConfusionReport } from '../logic/voiceConfusion/types.ts';
 interface FoundLocationsSectionProps {
   location: string;
   onSelectLocation?: (location: string) => void;
-  onOpenVoiceConfusionReports?: (location: string) => void;
+  /** Opens the report form with this voiced code filled in. */
+  onReportFoundLocation?: (voicedLocation: string) => void;
 }
 
 const GROUP_TITLES: Record<FoundLocationGroup, string> = {
@@ -35,7 +36,7 @@ const freshCache = () => (cache && Date.now() - cache.at < REPORTS_TTL_MS ? cach
 export const FoundLocationsSection: React.FC<FoundLocationsSectionProps> = ({
   location,
   onSelectLocation,
-  onOpenVoiceConfusionReports
+  onReportFoundLocation
 }) => {
   const [reports, setReports] = useState<VoiceConfusionReport[]>(() => freshCache() ?? []);
   const [isLoading, setIsLoading] = useState(() => freshCache() === null);
@@ -132,11 +133,11 @@ export const FoundLocationsSection: React.FC<FoundLocationsSectionProps> = ({
         );
       })}
 
-      {onOpenVoiceConfusionReports && (
+      {onReportFoundLocation && (
         <button
           type="button"
           className="vc-btn vc-btn-secondary vc-found-report-btn"
-          onClick={() => onOpenVoiceConfusionReports(result.inputLocation)}
+          onClick={() => onReportFoundLocation(result.inputLocation)}
         >
           Found it? Report where the item really was &rarr;
         </button>

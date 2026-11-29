@@ -6,7 +6,7 @@ import { VoiceConfusionPanel } from './components/VoiceConfusionPanel.tsx';
 import { ReverseLookupView } from './components/ReverseLookupView.tsx';
 import { SearchHistory } from './components/SearchHistory.tsx';
 import { InfoModal } from './components/InfoModal.tsx';
-import { VoiceConfusionView } from './voiceConfusion/VoiceConfusionView.tsx';
+import { VoiceConfusionView, type SubTab } from './voiceConfusion/VoiceConfusionView.tsx';
 import { AuthModal } from './voiceConfusion/components/AuthModal.tsx';
 import { getCurrentUser, onAuthStateChange, signOutUser } from './voiceConfusion/service.ts';
 import type { AuthUser } from './voiceConfusion/types.ts';
@@ -83,8 +83,18 @@ export function App() {
     setActiveAppTab('calculator');
   };
 
+  const [voiceConfusionTab, setVoiceConfusionTab] = useState<SubTab>('search');
+
   const handleOpenVoiceConfusionForLocation = (loc?: string) => {
     setVoiceConfusionQuery(loc || query);
+    setVoiceConfusionTab('search');
+    setActiveAppTab('voice-confusion');
+  };
+
+  // "Found it? Report where the item really was" opens the form with the voiced code filled in
+  const handleReportFoundLocation = (voiced: string) => {
+    setVoiceConfusionQuery(voiced);
+    setVoiceConfusionTab('submit');
     setActiveAppTab('voice-confusion');
   };
 
@@ -182,6 +192,7 @@ export function App() {
                     currentLocation={query}
                     onSelectLocation={handleSelectQuery}
                     onOpenVoiceConfusionReports={handleOpenVoiceConfusionForLocation}
+                    onReportFoundLocation={handleReportFoundLocation}
                   />
                 </>
               )}
@@ -207,6 +218,7 @@ export function App() {
           <VoiceConfusionView
             onSelectLocation={handleSelectQuery}
             initialLocationQuery={voiceConfusionQuery}
+            initialTab={voiceConfusionTab}
           />
         )}
       </main>
