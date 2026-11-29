@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { suggestConfusions } from '../logic/voiceConfusion/engine.ts';
 import { parseLocationCode } from '../logic/voiceConfusion/grammar.ts';
 import { fetchEvidenceForLocation } from '../voiceConfusion/evidenceAdapter.ts';
-import { isRelativeLocationCode } from '../logic/voiceConfusion/foundLocations.ts';
+import { isRelativeLocationCode, suggestFoundLocations } from '../logic/voiceConfusion/foundLocations.ts';
 import { FoundLocationsSection } from './FoundLocationsSection.tsx';
 import type {
   SuggestionResult,
@@ -130,26 +130,37 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
 
   const totalArithmeticPages = Math.max(1, Math.ceil(filteredArithmetic.length / PAGE_SIZE));
 
+  // Relative codes (e.g. 28X-): top "where could the item be" answer for the mobile summary bar
+  const isRelativeInput = isRelativeLocationCode(committedLocation);
+  const topFoundLocation = useMemo(
+    () => (isRelativeInput ? suggestFoundLocations(committedLocation).candidates[0]?.location : undefined),
+    [isRelativeInput, committedLocation]
+  );
+
   if (!committedLocation) {
     return null;
   }
 
   // State: relative code (e.g. 28X-) — often a mis-heard location, so list where the item could be
-  if (isRelativeLocationCode(committedLocation)) {
+  if (isRelativeInput) {
+    // Open by default on mobile: for a relative code the answer is the point of the search.
+    const isRelativeExpanded = !isMobileExpanded;
     return (
       <section
-        className={`vc-panel vc-panel--mobile-disclosure ${isMobileExpanded ? 'vc-panel--mobile-expanded' : ''}`}
+        className={`vc-panel vc-panel--mobile-disclosure ${isRelativeExpanded ? 'vc-panel--mobile-expanded' : ''}`}
         aria-labelledby="vc-panel-heading"
         role="region"
       >
         <button
           type="button"
           className="vc-mobile-summary"
-          aria-expanded={isMobileExpanded}
+          aria-expanded={isRelativeExpanded}
           aria-controls="voice-confusion-panel-details"
           onClick={() => setIsMobileExpanded(expanded => !expanded)}
         >
-          Voice confusion: Where could the item be? · Tap to review
+          {topFoundLocation
+            ? `Item may be at ${topFoundLocation} · Where could the item be? · ${isRelativeExpanded ? 'Tap to hide' : 'Tap to review'}`
+            : `Voice confusion: Where could the item be? · ${isRelativeExpanded ? 'Tap to hide' : 'Tap to review'}`}
         </button>
         <div className="vc-panel-content" id="voice-confusion-panel-details">
           <div className="vc-panel-header">

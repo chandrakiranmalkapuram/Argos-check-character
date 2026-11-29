@@ -812,4 +812,13 @@ describe('Relative codes: where could the item be?', () => {
     expect(screen.getAllByText('28BX').length).toBeGreaterThan(0);
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('opens by default on mobile and names the top location in the summary bar', async () => {
+    render(<VoiceConfusionPanel currentLocation="28x-" debounceMs={0} />);
+    const summary = await screen.findByRole('button', { name: /Item may be at 28BX/ });
+    expect(summary.getAttribute('aria-expanded')).toBe('true');
+    expect(summary.closest('section')?.className).toContain('vc-panel--mobile-expanded');
+    fireEvent.click(summary);
+    expect(summary.getAttribute('aria-expanded')).toBe('false');
+  });
 });
