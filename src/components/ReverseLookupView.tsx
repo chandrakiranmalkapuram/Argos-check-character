@@ -30,7 +30,7 @@ export const ReverseLookupView: React.FC<ReverseLookupViewProps> = ({
           <h3 className="reverse-title">
             All Locations with Check Character "{result.checkChar}"
           </h3>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--slate-500)' }}>
+          <span className="reverse-subtitle">
             Total {result.totalMatches} shelf locations across {result.aisles.length} aisles
           </span>
         </div>
@@ -47,41 +47,29 @@ export const ReverseLookupView: React.FC<ReverseLookupViewProps> = ({
 
       <div className="reverse-aisles-list">
         {filteredAisles.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: 'var(--slate-500)', padding: '1rem', textAlign: 'center' }}>
+          <p className="reverse-empty">
             No aisles match "{aisleFilter}"
           </p>
         ) : (
           filteredAisles.map(group => (
             <details key={group.aisle} className="aisle-details">
               <summary className="aisle-summary">
-                <span>Aisle {group.aisle}</span>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--blue-600)' }}>
+                <span className="aisle-summary-label">Aisle {group.aisle}</span>
+                <span className="aisle-summary-count">
                   {group.locations.length} locations
                 </span>
               </summary>
               <div className="aisle-locations">
-                {group.locations.map((loc, idx) => (
-                  <React.Fragment key={loc}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectLocation(loc)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--navy-900)',
-                        fontFamily: 'inherit',
-                        fontSize: 'inherit',
-                        fontWeight: 600,
-                        textDecoration: 'underline',
-                        cursor: 'pointer',
-                        padding: '0 0.15rem'
-                      }}
-                      title="Inspect this location"
-                    >
-                      {loc}
-                    </button>
-                    {idx < group.locations.length - 1 && ', '}
-                  </React.Fragment>
+                {group.locations.map(loc => (
+                  <button
+                    key={loc}
+                    type="button"
+                    className="aisle-location-btn"
+                    onClick={() => onSelectLocation(loc)}
+                    title={`Open ${loc} in the calculator`}
+                  >
+                    {loc}
+                  </button>
                 ))}
               </div>
             </details>

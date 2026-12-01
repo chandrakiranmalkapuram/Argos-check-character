@@ -169,65 +169,49 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
 
   return (
     <div className="vc-card">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          marginBottom: '1rem'
-        }}
-      >
+      <div className="vc-card-header">
         <div>
-          <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem', color: 'var(--navy-900)' }}>
-            Shared Voice Confusion Reference Database
-          </h2>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--slate-500)' }}>
+          <h2 className="vc-card-title">Shared Voice Confusion Reference Database</h2>
+          <p className="vc-card-subtitle">
             Community-reported observations of voice-confused and unreferenced locations across stockroom zones.
           </p>
         </div>
 
-        <button
-          type="button"
-          className="vc-btn vc-btn-secondary"
-          onClick={handleRefresh}
-          title="Refresh latest community submissions"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8125rem', padding: '0.4rem 0.75rem' }}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="23 4 23 10 17 10" />
-            <polyline points="1 20 1 14 7 14" />
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-          </svg>
-          <span>Refresh</span>
-        </button>
-      </div>
-
-      {/* Database Connection Status Banner */}
-      <div
-        className="vc-disclaimer fade-in"
-        style={{
-          marginBottom: '1rem',
-          background: isPersistenceConfigured() ? 'var(--emerald-50, #ecfdf5)' : 'var(--amber-50, #fffbeb)',
-          borderColor: isPersistenceConfigured() ? 'var(--emerald-300, #6ee7b7)' : 'var(--amber-300, #fcd34d)',
-          padding: '0.6rem 0.9rem'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.875rem' }}>{isPersistenceConfigured() ? '🟢' : '🔶'}</span>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: isPersistenceConfigured() ? 'var(--emerald-900, #064e3b)' : 'var(--amber-900, #78350f)' }}>
-              {isPersistenceConfigured() ? 'Live Database Active (Supabase Connected)' : 'Demonstration Mode (Local Sample Data)'}
+        <div className="vc-search-toolbar">
+          {isPersistenceConfigured() && (
+            <span className="vc-live-pill" title="Results retrieved from shared community database">
+              <span className="vc-live-dot" aria-hidden="true" />
+              Live data
             </span>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: isPersistenceConfigured() ? 'var(--emerald-700, #047857)' : 'var(--amber-700, #b45309)' }}>
-            {isPersistenceConfigured()
-              ? 'Results retrieved from shared community database'
-              : 'Displaying local sample demonstration records. Connect Supabase to search live community submissions.'}
-          </span>
+          )}
+          <button
+            type="button"
+            className="vc-btn vc-btn-secondary"
+            onClick={handleRefresh}
+            title="Refresh latest community submissions"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <polyline points="23 4 23 10 17 10" />
+              <polyline points="1 20 1 14 7 14" />
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+            </svg>
+            <span>Refresh</span>
+          </button>
         </div>
       </div>
+
+      {/* Demo-mode notice (live status is the pill next to Refresh) */}
+      {!isPersistenceConfigured() && (
+        <div className="vc-disclaimer vc-demo-notice fade-in">
+          <span aria-hidden="true">🔶</span>
+          <div>
+            <strong>Demonstration Mode (Local Sample Data)</strong>
+            <span className="vc-demo-notice-detail">
+              Displaying local sample demonstration records. Connect Supabase to search live community submissions.
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Action Notice Banner */}
       {actionNotice && (
@@ -262,7 +246,7 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
         <input
           type="text"
           className="vc-search-input"
-          placeholder="Filter by voiced code or found code (e.g. 08MN, 20AN, 16ZG, Z01B)..."
+          placeholder="Filter by voiced or found code, e.g. 08MN"
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value.toUpperCase())}
           aria-label="Filter voice confusion reports by voiced or found location"

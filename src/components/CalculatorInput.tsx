@@ -117,12 +117,11 @@ export const CalculatorInput: React.FC<CalculatorInputProps> = ({
         )}
       </div>
 
-      <div className="input-feedback-container" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+      <div className="input-feedback-container">
         <p
           id="guidance-hint"
           data-testid="mode-helper-text"
           className="input-helper-text"
-          style={{ fontSize: '0.8rem', color: 'var(--slate-500)', margin: 0 }}
         >
           {modeConfig.helperText}
         </p>
@@ -132,7 +131,6 @@ export const CalculatorInput: React.FC<CalculatorInputProps> = ({
             id="calculation-status"
             data-testid="calculation-status"
             className="input-status-hint"
-            style={{ fontSize: '0.775rem', color: 'var(--blue-600)', margin: 0, fontWeight: 500 }}
           >
             {guidanceText}
           </p>

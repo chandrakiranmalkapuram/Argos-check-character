@@ -54,8 +54,8 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
     <div className="vc-container fade-in">
       {/* Header Banner */}
       <div className="vc-header-banner">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
+        <div className="vc-header-row">
+          <div className="vc-header-text">
             <h1 className="vc-header-title">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
@@ -66,27 +66,25 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
               <span>Voice Confusion Reference</span>
             </h1>
             <p className="vc-header-subtitle">
-              Shared community reference database for voice-confused and unreferenced warehouse locations.
-              Search reported observations, share corrections, and analyze deterministic candidate rankings.
+              Look up locations the headset confuses, and share where items were really found.
             </p>
           </div>
 
           {/* User Status in Header */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="vc-header-user">
             {currentUser ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255, 255, 255, 0.1)', padding: '0.4rem 0.75rem', borderRadius: 'var(--radius-md)' }}>
-                <div style={{ fontSize: '0.8125rem' }}>
+              <div className="vc-header-user-chip">
+                <div className="vc-header-user-email">
                   <span>{currentUser.email}</span>
                   {currentUser.isModerator && (
-                    <span className="vc-badge vc-badge-approved" style={{ marginLeft: '0.5rem', fontSize: '0.6875rem' }}>
+                    <span className="vc-badge vc-badge-approved vc-header-role">
                       {currentUser.isAdmin ? 'ADMIN' : 'MOD'}
                     </span>
                   )}
                 </div>
                 <button
                   type="button"
-                  className="vc-btn vc-btn-secondary"
-                  style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem', background: 'rgba(255, 255, 255, 0.2)', color: 'var(--white)', border: 'none' }}
+                  className="vc-btn vc-header-signout"
                   onClick={() => signOutUser()}
                 >
                   Sign Out
@@ -95,8 +93,7 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
             ) : (
               <button
                 type="button"
-                className="vc-btn vc-btn-primary"
-                style={{ padding: '0.45rem 0.9rem', fontSize: '0.8125rem' }}
+                className="vc-btn vc-btn-primary vc-header-signin"
                 onClick={() => handleOpenAuth('Sign in with your email to track your submitted reports or access moderation.')}
               >
                 Sign In (Optional)
@@ -107,7 +104,7 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
       </div>
 
       {/* Accuracy & Voice Variation Disclaimer */}
-      <div className="vc-disclaimer">
+      <div className="vc-disclaimer vc-disclaimer--note">
         <svg
           className="vc-disclaimer-icon"
           width="18"
@@ -122,7 +119,7 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
         <div>
-          <strong>Operational Principle:</strong> A contribution records a reported observation, not guaranteed proof of a universal pronunciation rule. Newly submitted reports are published straight away and used in suggestions for everyone. Reports flagged by 3 different people are hidden automatically.
+          <strong>How reports work:</strong> A contribution records a reported observation, not guaranteed proof of a universal pronunciation rule. Newly submitted reports are published straight away and used in suggestions for everyone. Reports flagged by 3 different people are hidden automatically.
         </div>
       </div>
 
