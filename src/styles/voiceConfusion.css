@@ -92,9 +92,9 @@
 .vc-subnav {
   display: flex;
   gap: 0.5rem;
+  flex-wrap: wrap;
   border-bottom: 2px solid var(--slate-200);
   padding-bottom: 0.5rem;
-  overflow-x: auto;
 }
 
 .vc-subnav-btn {
@@ -332,6 +332,14 @@
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
   text-transform: uppercase;
+}
+
+.vc-search-input::placeholder {
+  text-transform: none;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--slate-400);
 }
 
 .vc-search-input:focus {
@@ -728,7 +736,7 @@
     display: flex;
     width: 100%;
     gap: 0.2rem;
-    padding: 0;
+    padding: 0.2rem;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -882,6 +890,10 @@
 
   .vc-mobile-state::before {
     content: attr(aria-label);
+  }
+
+  .vc-mobile-state::first-letter {
+    text-transform: uppercase;
   }
 
   .vc-panel-content {

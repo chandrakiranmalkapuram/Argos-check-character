@@ -262,7 +262,7 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
         <input
           type="text"
           className="vc-search-input"
-          placeholder="Filter by voiced code or found code (e.g. 08MN, 20AN, 16ZG, Z01B)..."
+          placeholder="Filter by voiced or found code, e.g. 08MN"
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value.toUpperCase())}
           aria-label="Filter voice confusion reports by voiced or found location"
