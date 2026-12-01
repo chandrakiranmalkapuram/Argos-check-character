@@ -29,19 +29,8 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div className="header-actions">
           {currentUser ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <span
-                style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--slate-300)',
-                  maxWidth: '120px',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-                title={currentUser.email}
-              >
+            <div className="header-user">
+              <span className="header-user-email" title={currentUser.email}>
                 {currentUser.email}
               </span>
               {onSignOut && (

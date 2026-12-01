@@ -1880,3 +1880,71 @@ body {
   font-size: 0.8125rem;
   padding: 0.4rem 0.75rem;
 }
+
+/* ==========================================================================
+   Former inline styles (Header, CalculatorInput, ResultCard, ReverseLookup)
+   ========================================================================== */
+.header-user {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.header-user-email {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--slate-300);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.input-feedback-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.input-helper-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--slate-500);
+}
+
+.input-status-hint {
+  margin: 0;
+  font-size: 0.775rem;
+  font-weight: 500;
+  color: var(--blue-700);
+}
+
+.breakdown-chevron {
+  transition: transform 0.2s;
+}
+
+.breakdown-chevron--open {
+  transform: rotate(180deg);
+}
+
+.breakdown-drawer {
+  margin-top: 0.5rem;
+}
+
+.breakdown-formula {
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+  color: var(--blue-400);
+}
+
+.reverse-subtitle {
+  font-size: 0.8125rem;
+  color: var(--slate-500);
+}
+
+.reverse-empty {
+  padding: 1rem;
+  font-size: 0.875rem;
+  color: var(--slate-500);
+  text-align: center;
+}

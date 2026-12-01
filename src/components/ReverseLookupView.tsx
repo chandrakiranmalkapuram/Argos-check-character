@@ -30,7 +30,7 @@ export const ReverseLookupView: React.FC<ReverseLookupViewProps> = ({
           <h3 className="reverse-title">
             All Locations with Check Character "{result.checkChar}"
           </h3>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--slate-500)' }}>
+          <span className="reverse-subtitle">
             Total {result.totalMatches} shelf locations across {result.aisles.length} aisles
           </span>
         </div>
@@ -47,7 +47,7 @@ export const ReverseLookupView: React.FC<ReverseLookupViewProps> = ({
 
       <div className="reverse-aisles-list">
         {filteredAisles.length === 0 ? (
-          <p style={{ fontSize: '0.875rem', color: 'var(--slate-500)', padding: '1rem', textAlign: 'center' }}>
+          <p className="reverse-empty">
             No aisles match "{aisleFilter}"
           </p>
         ) : (

@@ -148,7 +148,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({ result }) => {
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            style={{ transform: showBreakdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}
+            className={`breakdown-chevron ${showBreakdown ? 'breakdown-chevron--open' : ''}`}
           >
             <polyline points="6 9 12 15 18 9" />
           </svg>
@@ -158,8 +158,8 @@ export const ResultCard: React.FC<ResultCardProps> = ({ result }) => {
           <span className="breakdown-label--mobile">Show calculation</span>
         </summary>
 
-        <div className="breakdown-drawer fade-in" style={{ marginTop: '0.5rem' }}>
-            <div style={{ color: 'var(--blue-400)', fontWeight: 600, marginBottom: '0.25rem' }}>
+        <div className="breakdown-drawer fade-in">
+            <div className="breakdown-formula">
               {result.formulaDescription}
             </div>
             {result.breakdown.map((step, idx) => (
