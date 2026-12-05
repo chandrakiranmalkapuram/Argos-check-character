@@ -54,3 +54,30 @@ describe('Unreferenced zone heuristics learned from Nov 2026 community reports',
     expect(calculateStoreCheckChar('28BX').spokenText).toBe('TWO EIGHT BRAVO X-RAY');
   });
 });
+
+describe('Unreferenced zone heuristics learned from Dec 2026 community reports', () => {
+  it('suggests 57DI for voiced S7DI (FIVE recognised as SECURITY) and the reverse', () => {
+    const match = generateRankedCandidates('S7DI', { communityReports: [] }).find(c => c.location === '57DI');
+    expect(match?.type).toBe('inferred_heuristic');
+    expect(match?.reasons.some(r => r.includes('SECURITY'))).toBe(true);
+    expect(locationsFor('57DI')).toContain('S7DI');
+  });
+
+  it('suggests 21GH for voiced S2GH (TWO ONE recognised as SECURITY TWO) and the reverse', () => {
+    expect(locationsFor('S2GH')).toContain('21GH');
+    expect(locationsFor('21GH')).toContain('S2GH');
+  });
+
+  it('suggests 37GZ for voiced Z37Z (GOLF recognised as BULK) and the reverse', () => {
+    const match = generateRankedCandidates('Z37Z', { communityReports: [] }).find(c => c.location === '37GZ');
+    expect(match?.reasons.some(r => r.includes('BULK'))).toBe(true);
+    expect(locationsFor('37GZ')).toContain('Z37Z');
+    // Only codes with GOLF in the bay slot map to Bulk
+    expect(locationsFor('37AZ')).not.toContain('Z37Z');
+  });
+
+  it('speaks the reported codes the way pickers hear them', () => {
+    expect(calculateStoreCheckChar('Z37Z').spokenText).toBe('THREE SEVEN BULK ZULU');
+    expect(calculateStoreCheckChar('S2GH').spokenText).toBe('SECURITY TWO GOLF HOTEL');
+  });
+});

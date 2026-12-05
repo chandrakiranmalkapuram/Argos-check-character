@@ -61,7 +61,7 @@ export interface CandidateSuggestion {
 interface AcousticSubstitution {
   source: string;
   target: string;
-  type: 'prefix' | 'digit_pair' | 'digit' | 'letter_pair' | 'relative_marker' | 'transposition';
+  type: 'prefix' | 'digit_pair' | 'digit' | 'letter_pair' | 'relative_marker' | 'bulk_word' | 'transposition';
   reason: string;
   points: number;
 }
@@ -245,6 +245,54 @@ const DOCUMENTED_HEURISTICS: readonly AcousticSubstitution[] = [
     type: 'relative_marker',
     reason: 'Community report 28X- -> 28BX: spoken "BRAVO" recognised as the relative marker "BEFORE"',
     points: 300
+  },
+  // 5. Added from community reports submitted Dec 2026
+  {
+    // S7DI voiced, 57DI found: "FIVE SEVEN DELTA INDIA" recognised as "SECURITY SEVEN DELTA INDIA"
+    source: 'S',
+    target: '5',
+    type: 'prefix',
+    reason: 'Community report S7DI -> 57DI: spoken "FIVE" recognised as "SECURITY"',
+    points: 260
+  },
+  {
+    source: '5',
+    target: 'S',
+    type: 'prefix',
+    reason: 'Community report S7DI -> 57DI: "FIVE" and "SECURITY" confused at the start of the code',
+    points: 220
+  },
+  {
+    // S2GH voiced, 21GH found: "TWO ONE GOLF HOTEL" recognised as "SECURITY TWO GOLF HOTEL"
+    source: 'S2',
+    target: '21',
+    type: 'digit_pair',
+    reason: 'Community report S2GH -> 21GH: spoken "TWO ONE" recognised as "SECURITY TWO"',
+    points: 260
+  },
+  {
+    source: '21',
+    target: 'S2',
+    type: 'digit_pair',
+    reason: 'Community report S2GH -> 21GH: "TWO ONE" and "SECURITY TWO" confused',
+    points: 220
+  },
+  {
+    // Z37Z voiced, 37GZ found: "THREE SEVEN GOLF ZULU" recognised as "THREE SEVEN BULK ZULU".
+    // Bulk codes Z<aisle><shelf> are spoken "<aisle> BULK <shelf>", so GOLF in the bay slot
+    // turns a standard code into a Bulk code (and back).
+    source: 'BULK',
+    target: 'GOLF',
+    type: 'bulk_word',
+    reason: 'Community report Z37Z -> 37GZ: spoken "GOLF" recognised as "BULK"',
+    points: 260
+  },
+  {
+    source: 'GOLF',
+    target: 'BULK',
+    type: 'bulk_word',
+    reason: 'Community report Z37Z -> 37GZ: "GOLF" and "BULK" confused in the bay slot',
+    points: 220
   },
   {
     // Not yet reported; same sound shape as BRAVO/BEFORE (ALPHA/AFTER share the opening "AF/AL")
@@ -600,6 +648,35 @@ export function rankCandidatesForLocation(
           'Possible match — community evidence/heuristic',
           h.reason.startsWith('Predicted') ? 'low' : 'medium',
           `Documented relative-marker heuristic: ${h.reason}.`
+        );
+      }
+    }
+  }
+
+  // BULK <-> GOLF (e.g. Z37Z "THREE SEVEN BULK ZULU" -> 37GZ "THREE SEVEN GOLF ZULU").
+  // The word BULK is spoken where a standard code's bay letter goes.
+  {
+    const bulkMatch = /^Z(\d\d)([A-Z])$/.exec(inputCode);
+    const golfMatch = /^(\d\d)G([A-Z])$/.exec(inputCode);
+    const moves: { candidateCode: string; source: string }[] = [];
+    if (bulkMatch) moves.push({ candidateCode: `${bulkMatch[1]}G${bulkMatch[2]}`, source: 'BULK' });
+    if (golfMatch) moves.push({ candidateCode: `Z${golfMatch[1]}${golfMatch[2]}`, source: 'GOLF' });
+
+    for (const { candidateCode, source } of moves) {
+      for (const h of DOCUMENTED_HEURISTICS.filter(x => x.type === 'bulk_word' && x.source === source)) {
+        if (!isSyntacticallyValidCode(candidateCode)) continue;
+        const sameCheck = inputCheckInfo.checkChar === getCandidateCheckInfo(candidateCode).checkChar;
+        addOrUpdateCandidate(
+          candidateCode,
+          {
+            type: 'inferred_heuristic',
+            acousticHeuristic: h.points,
+            formatValidityBoost: 100,
+            checkCharCollisionBoost: sameCheck ? 120 : 0
+          },
+          'Possible match — community evidence/heuristic',
+          'medium',
+          `Documented Bulk heuristic: ${h.reason}.`
         );
       }
     }
