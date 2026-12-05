@@ -790,6 +790,38 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
     });
   });
 
+  describe('9d. A report shows up whichever of its two locations is searched', () => {
+    const evidenceWith = (report: VoiceConfusionReport) => ({
+      kind: 'available' as const,
+      reports: [report],
+      isTruncated: false,
+      isHighTrustTruncated: false,
+      isUnverifiedTruncated: false
+    });
+
+    // 58AM (ROMEO) / S8AM (LIMA): different check characters
+    // 03AD / J3AD (both INDIA): same check character
+    it.each([
+      ['58AM', 'S8AM', '58AM', 'S8AM'],
+      ['58AM', 'S8AM', 'S8AM', '58AM'],
+      ['03AD', 'J3AD', '03AD', 'J3AD'],
+      ['03AD', 'J3AD', 'J3AD', '03AD']
+    ])('voiced %s / found %s: searching %s shows %s', async (voiced, found, searched, expected) => {
+      vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue(
+        evidenceWith(baseReport({ voiced_location: voiced, found_location: found, provenance: 'community_submitted', confirmations_count: 1 }))
+      );
+
+      const { container } = render(<VoiceConfusionPanel currentLocation={searched} debounceMs={0} />);
+
+      await waitFor(() => {
+        const shown = container.querySelector('.vc-section--diff-check, .vc-section--reported-pairs');
+        expect(shown?.textContent).toContain(expected);
+      });
+      const section = container.querySelector('.vc-section--diff-check, .vc-section--reported-pairs')!;
+      expect(section.closest('details')).toBeNull();
+    });
+  });
+
   describe('10. Model Details Disclosure: Numeric Distances Kept Strictly Inside', () => {
     it('contains no "%" or numeric decimal distances in default view, with distances visible only when "Model details" is opened', async () => {
       vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
