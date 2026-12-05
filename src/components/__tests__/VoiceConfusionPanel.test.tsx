@@ -726,6 +726,45 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
     });
   });
 
+  describe('9b. Community reports are visible without opening anything', () => {
+    it('shows a submitted 21GH -> S2GH report open at the top and counts it in the summary', async () => {
+      vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
+        kind: 'available',
+        reports: [
+          baseReport({
+            voiced_location: '21GH',
+            found_location: 'S2GH',
+            provenance: 'community_submitted',
+            confirmations_count: 1,
+            details: 'Spoke TWO ONE GOLF HOTEL; headset took SECURITY TWO GOLF HOTEL'
+          })
+        ],
+        isTruncated: false,
+        isHighTrustTruncated: false,
+        isUnverifiedTruncated: false
+      });
+
+      const { container } = render(<VoiceConfusionPanel currentLocation="21GH" debounceMs={0} />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Reported location S2GH has check character 'WHISKEY'/)).toBeTruthy();
+      });
+
+      // Not inside any collapsed <details>
+      const card = screen.getByText(/Reported location S2GH has check character 'WHISKEY'/);
+      expect(card.closest('details')).toBeNull();
+
+      // Shown before the close sound-alikes section
+      const diffSection = container.querySelector('.vc-section--diff-check')!;
+      const closeSection = container.querySelector('.vc-section--close')!;
+      expect(diffSection.compareDocumentPosition(closeSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      expect(
+        screen.getByRole('button', { name: /Voice confusion: 1 community report · No close sound-alikes/ })
+      ).toBeTruthy();
+    });
+  });
+
   describe('10. Model Details Disclosure: Numeric Distances Kept Strictly Inside', () => {
     it('contains no "%" or numeric decimal distances in default view, with distances visible only when "Model details" is opened', async () => {
       vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
