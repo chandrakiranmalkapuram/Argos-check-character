@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { suggestConfusions } from '../logic/voiceConfusion/engine.ts';
 import { parseLocationCode } from '../logic/voiceConfusion/grammar.ts';
 import { fetchEvidenceForLocation } from '../voiceConfusion/evidenceAdapter.ts';
+import { subscribeToReportChanges } from '../voiceConfusion/reportUpdates.ts';
 import { isRelativeLocationCode, suggestFoundLocations } from '../logic/voiceConfusion/foundLocations.ts';
 import { FoundLocationsSection } from './FoundLocationsSection.tsx';
 import type {
@@ -42,6 +43,12 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   // Stale request guard
   const activeFetchIdRef = useRef<number>(0);
 
+  // Bumped whenever community reports change (this device or any other) to refetch live
+  const [reportsVersion, setReportsVersion] = useState<number>(0);
+  const lastFetchedVersionRef = useRef<number>(0);
+
+  useEffect(() => subscribeToReportChanges(() => setReportsVersion(v => v + 1)), []);
+
   // Debounce input commits: zero network calls per keystroke
   useEffect(() => {
     const trimmed = currentLocation.trim().toUpperCase();
@@ -70,8 +77,11 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
     }
 
     const fetchId = ++activeFetchIdRef.current;
+    // A change notice means the cached evidence is stale: go to the database
+    const bypassCache = reportsVersion !== lastFetchedVersionRef.current;
+    lastFetchedVersionRef.current = reportsVersion;
 
-    fetchEvidenceForLocation(committedLocation)
+    fetchEvidenceForLocation(committedLocation, { bypassCache })
       .then(res => {
         if (fetchId === activeFetchIdRef.current) {
           setEvidence(res);
@@ -88,7 +98,7 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
           setIsLoadingEvidence(false);
         }
       });
-  }, [committedLocation]);
+  }, [committedLocation, reportsVersion]);
 
   // Compute base suggestions (NATO phonetics + community reports if available)
   const suggestionResult: SuggestionResult | null = useMemo(() => {

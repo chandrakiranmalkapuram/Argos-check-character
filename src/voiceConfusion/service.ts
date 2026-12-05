@@ -13,6 +13,7 @@
  */
 
 import { supabase, isSupabaseConfigured } from './supabaseClient.ts';
+import { notifyReportsChanged } from './reportUpdates.ts';
 import { normaliseLocationCode, getReportCompositeKey } from './normalizer.ts';
 import { validateReportSubmission, LOCATION_FILTER_ALLOWLIST_REGEX } from './validation.ts';
 import { SEED_REFERENCE_OBSERVATIONS as PURE_SEED_REFERENCE_OBSERVATIONS } from '../logic/voiceConfusion/seedObservations.ts';
@@ -307,7 +308,7 @@ export function onAuthStateChange(
  * Legacy submission handler (preserved for existing test suite and admin workflow).
  * Submissions default to 'pending' review status and duplicate reports return is_duplicate: true with an error.
  */
-export async function submitVoiceConfusionReport(
+async function submitVoiceConfusionReportImpl(
   payload: ReportSubmissionPayload
 ): Promise<SubmissionResponse> {
   const currentUser = await getCurrentUser();
@@ -463,7 +464,7 @@ export async function submitVoiceConfusionReport(
  *   by incrementing its independent confirmation count instead of creating duplicates.
  * - Rate limiting: max 5 submissions per 10 minutes per client hash.
  */
-export async function submitLocationCorrection(
+async function submitLocationCorrectionImpl(
   payload: LocationCorrectionPayload,
   clientHashOverride?: string
 ): Promise<SubmissionResponse> {
@@ -665,7 +666,7 @@ export async function submitLocationCorrection(
 /**
  * Corroborates an existing report (+1 confirmation).
  */
-export async function confirmReport(
+async function confirmReportImpl(
   reportId: string,
   clientHash: string = getClientHash()
 ): Promise<ConfirmReportResponse> {
@@ -751,7 +752,7 @@ export async function confirmReport(
 /**
  * Flags an incorrect or abusive report for review.
  */
-export async function flagReport(
+async function flagReportImpl(
   reportId: string,
   reason?: string,
   clientHash: string = getClientHash()
@@ -1342,7 +1343,7 @@ export async function fetchModerationQueue(
   return localReportsStore.filter(r => r.status === statusFilter);
 }
 
-export async function updateReportStatus(
+async function updateReportStatusImpl(
   reportId: string,
   newStatus: VoiceConfusionStatus,
   moderatorNotes?: string
@@ -1385,4 +1386,24 @@ export async function updateReportStatus(
   return { success: true };
 }
 
+
+// ============================================================================
+// Write APIs: every successful write tells open views to refetch evidence
+// ============================================================================
+
+function announcingChanges<A extends unknown[], R extends { success: boolean }>(
+  write: (...args: A) => Promise<R>
+): (...args: A) => Promise<R> {
+  return async (...args: A) => {
+    const result = await write(...args);
+    if (result.success) notifyReportsChanged();
+    return result;
+  };
+}
+
+export const submitVoiceConfusionReport = announcingChanges(submitVoiceConfusionReportImpl);
+export const submitLocationCorrection = announcingChanges(submitLocationCorrectionImpl);
+export const confirmReport = announcingChanges(confirmReportImpl);
+export const flagReport = announcingChanges(flagReportImpl);
+export const updateReportStatus = announcingChanges(updateReportStatusImpl);
 export const updateReportModerationStatus = updateReportStatus;
