@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { VoiceConfusionPanel } from '../VoiceConfusionPanel.tsx';
 import * as adapterModule from '../../voiceConfusion/evidenceAdapter.ts';
+import { notifyReportsChanged } from '../../voiceConfusion/reportUpdates.ts';
 import * as engineModule from '../../logic/voiceConfusion/engine.ts';
 import type { VoiceConfusionReport } from '../../voiceConfusion/types.ts';
 import { buildStoreCheckIndex } from '../../logic/voiceConfusion/checkIndex.ts';
@@ -762,6 +763,30 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
       expect(
         screen.getByRole('button', { name: /Voice confusion: 1 community report · No close sound-alikes/ })
       ).toBeTruthy();
+    });
+  });
+
+  describe('9c. Reports update live after anyone submits a correction', () => {
+    it('refetches from the database (bypassing the cache) and shows the new report without re-searching', async () => {
+      const empty = { kind: 'available' as const, reports: [], isTruncated: false, isHighTrustTruncated: false, isUnverifiedTruncated: false };
+      const spy = vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValueOnce(empty);
+
+      render(<VoiceConfusionPanel currentLocation="21GH" debounceMs={0} />);
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+      expect(spy.mock.calls[0][1]).toEqual({ bypassCache: false });
+      expect(screen.queryByText(/Reported location S2GH/)).toBeNull();
+
+      spy.mockResolvedValueOnce({
+        ...empty,
+        reports: [baseReport({ voiced_location: '21GH', found_location: 'S2GH', provenance: 'community_submitted' })]
+      });
+      notifyReportsChanged();
+
+      await waitFor(() => {
+        expect(screen.getByText(/Reported location S2GH has check character 'WHISKEY'/)).toBeTruthy();
+      });
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.mock.calls[1]).toEqual(['21GH', { bypassCache: true }]);
     });
   });
 
