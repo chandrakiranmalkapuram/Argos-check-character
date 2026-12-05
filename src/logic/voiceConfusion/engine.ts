@@ -444,6 +444,7 @@ export function suggestConfusions(
           reportedLocation: repVoiced,
           reportedCheckChar: voicedCalc.checkChar,
           reportCount: rep.confirmations_count || 1,
+          provenance: rep.provenance,
           details: rep.details ?? undefined,
           ...describeCheckWordRisk(repVoiced, voicedCalc.checkChar, normalized, targetCheckChar, ' (reverse direction)')
         });

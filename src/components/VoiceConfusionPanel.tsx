@@ -257,9 +257,15 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   const noCloseMessage = isSpecialFacilityInput
     ? 'Special facility codes (Cash Office / Collection Point) use 3 spoken words and have no close 4-word standard sound-alikes under the model threshold.'
     : 'No same-check-character code is phonetically close enough under the current model. This does not mean none exists.';
+  const communityReportCount = [...reportedPairs, ...differentCheckReports].filter(
+    r => r.provenance !== 'seed_observation'
+  ).length;
+  const reportsPrefix = communityReportCount > 0
+    ? `${communityReportCount} community report${communityReportCount === 1 ? '' : 's'} · `
+    : '';
   const compactSummary = closeSoundAlikes.length === 0
-    ? `Voice confusion: No close sound-alikes · ${possibleMatches.length} possible · Tap to review`
-    : `Voice confusion: ${closeSoundAlikes.length} close sound-alike${closeSoundAlikes.length === 1 ? '' : 's'} · ${possibleMatches.length} possible · Tap to review`;
+    ? `Voice confusion: ${reportsPrefix}No close sound-alikes · ${possibleMatches.length} possible · Tap to review`
+    : `Voice confusion: ${reportsPrefix}${closeSoundAlikes.length} close sound-alike${closeSoundAlikes.length === 1 ? '' : 's'} · ${possibleMatches.length} possible · Tap to review`;
 
   return (
     <section
@@ -349,6 +355,58 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
                 onSelectLocation={onSelectLocation}
                 onOpenVoiceConfusionReports={onOpenVoiceConfusionReports}
               />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION (a2): Community reports with a different check character. Shown open and
+          near the top: these are real field observations, so they must not hide behind a
+          collapsed disclosure at the bottom of the panel. */}
+      {differentCheckReports.length > 0 && (
+        <div
+          key={`diff-${committedLocation}`}
+          className="vc-section vc-section--diff-check"
+          aria-labelledby="vc-sec-diff-heading"
+        >
+          <h4 id="vc-sec-diff-heading" className="vc-section-title">
+            Reported confusions with a different check character ({differentCheckReports.length})
+            {soundAlikeCheckCount > 0 && (
+              <span className="vc-badge vc-badge--check-sound-alike" style={{ marginLeft: '0.5rem' }}>
+                {soundAlikeCheckCount} with sound-alike check words
+              </span>
+            )}
+          </h4>
+          <p className="vc-section-hint">
+            Community reports of this location being confused with another. The check characters differ, so the headset should normally reject the wrong check word.
+          </p>
+          <div className="vc-candidates-list" role="list">
+            {differentCheckReports.map((diff, idx) => (
+              <article key={`${diff.reportedLocation}-${idx}`} className="vc-diff-check-card" role="listitem">
+                <div className="vc-candidate-header">
+                  <span className="vc-candidate-code">{diff.reportedLocation}</span>
+                  <span className="vc-badge vc-badge--diff-check">
+                    Check: {diff.reportedCheckChar} (different check character)
+                  </span>
+                  {diff.checkWordsSoundAlike && (
+                    <span
+                      className="vc-badge vc-badge--check-sound-alike"
+                      title={`${diff.inputCheckChar} and ${diff.reportedCheckChar} sound alike, so the headset may accept the wrong check word`}
+                    >
+                      Check words sound alike: headset may not catch this
+                    </span>
+                  )}
+                </div>
+                <p className="vc-diff-check-explanation">{diff.explanation}</p>
+                {diff.provenance !== 'seed_observation' && diff.details && (
+                  <details className="vc-reporter-note-disclosure">
+                    <summary className="vc-reporter-note-summary">
+                      Reporter&apos;s note (free text, unverified)
+                    </summary>
+                    <p className="vc-reporter-note-text">{diff.details.slice(0, 200)}</p>
+                  </details>
+                )}
+              </article>
             ))}
           </div>
         </div>
@@ -510,58 +568,6 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
         </div>
       </details>
 
-      {/* SECTION (e): Reported confusions with a different check character */}
-      {differentCheckReports.length > 0 && (
-        <details
-          key={`diff-${committedLocation}`}
-          className="vc-disclosure vc-disclosure--diff-check"
-        >
-          <summary className="vc-disclosure-summary">
-            <span className="vc-disclosure-title">
-              Reported confusions with a different check character: the headset would normally reject these ({differentCheckReports.length})
-              {soundAlikeCheckCount > 0 && (
-                <span className="vc-badge vc-badge--check-sound-alike" style={{ marginLeft: '0.5rem' }}>
-                  {soundAlikeCheckCount} with sound-alike check words
-                </span>
-              )}
-            </span>
-            <svg className="vc-disclosure-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </summary>
-          <div className="vc-disclosure-content">
-            <div className="vc-candidates-list" role="list">
-              {differentCheckReports.map((diff, idx) => (
-                <article key={`${diff.reportedLocation}-${idx}`} className="vc-diff-check-card" role="listitem">
-                  <div className="vc-candidate-header">
-                    <span className="vc-candidate-code">{diff.reportedLocation}</span>
-                    <span className="vc-badge vc-badge--diff-check">
-                      Check: {diff.reportedCheckChar} (different check character)
-                    </span>
-                    {diff.checkWordsSoundAlike && (
-                      <span
-                        className="vc-badge vc-badge--check-sound-alike"
-                        title={`${diff.inputCheckChar} and ${diff.reportedCheckChar} sound alike, so the headset may accept the wrong check word`}
-                      >
-                        Check words sound alike: headset may not catch this
-                      </span>
-                    )}
-                  </div>
-                  <p className="vc-diff-check-explanation">{diff.explanation}</p>
-                  {diff.provenance !== 'seed_observation' && diff.details && (
-                    <details className="vc-reporter-note-disclosure">
-                      <summary className="vc-reporter-note-summary">
-                        Reporter&apos;s note (free text, unverified)
-                      </summary>
-                      <p className="vc-reporter-note-text">{diff.details.slice(0, 200)}</p>
-                    </details>
-                  )}
-                </article>
-              ))}
-            </div>
-          </div>
-        </details>
-      )}
       </div>
     </section>
   );

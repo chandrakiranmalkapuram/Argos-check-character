@@ -1363,6 +1363,12 @@ body {
   margin: 0;
 }
 
+.vc-section-hint {
+  font-size: 0.8125rem;
+  color: var(--slate-600);
+  margin: 0;
+}
+
 .vc-empty-notice {
   background: var(--slate-50);
   border: 1px dashed var(--slate-200);
