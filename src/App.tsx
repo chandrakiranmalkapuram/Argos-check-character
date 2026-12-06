@@ -15,6 +15,7 @@ import type { CheckMode } from './logic/types.ts';
 import { useSearchHistory } from './hooks/useSearchHistory.ts';
 import './styles/app.css';
 import './styles/voiceConfusion.css';
+import './styles/workspace.css';
 
 export function App() {
   const [query, setQuery] = useState('10AK');
@@ -107,7 +108,7 @@ export function App() {
         onSignOut={signOutUser}
       />
 
-      <main className="app-container">
+      <main className={`app-container ${activeAppTab === 'calculator' ? 'app-container--workspace' : ''}`}>
         {/* Top-Level Navigation Switcher */}
         <nav className="app-nav-tabs" role="tablist" aria-label="Main Application Views">
           <button
@@ -156,38 +157,44 @@ export function App() {
         {activeAppTab === 'calculator' ? (
           <>
             <div className="calculator-sticky-stack">
-              <CalculatorInput
-                query={query}
-                onQueryChange={setQuery}
-                activeMode={activeMode}
-                onModeChange={setActiveMode}
-                guidanceText={evaluation.guidance}
-              />
+              <div className="calc-primary">
+                <CalculatorInput
+                  query={query}
+                  onQueryChange={setQuery}
+                  activeMode={activeMode}
+                  onModeChange={setActiveMode}
+                  guidanceText={evaluation.guidance}
+                />
+
+                {!evaluation.reverseResult && (
+                  <>
+                    {/* Dual Store & RFC Results (e.g. for 4-letter locations like ABCD) */}
+                    {evaluation.storeResult && evaluation.rfcResult ? (
+                      <div className="dual-results-wrapper">
+                        <div className="dual-results-banner" role="status">
+                          <div className="dual-banner-badge">Dual System Comparison</div>
+                          <p className="dual-banner-text">
+                            <strong>4-Letter Location Detected:</strong> This code is used in both systems with different check character algorithms.
+                            <strong> Store</strong> uses a NATO word (e.g. <em>{evaluation.storeResult.checkChar}</em>), while <strong>RFC</strong> uses two spoken digits (e.g. <em>{evaluation.rfcResult.checkChar}</em>).
+                          </p>
+                        </div>
+                        <div className="dual-results-grid">
+                          <ResultCard result={evaluation.storeResult} />
+                          <ResultCard result={evaluation.rfcResult} />
+                        </div>
+                      </div>
+                    ) : evaluation.storeResult ? (
+                      <ResultCard result={evaluation.storeResult} />
+                    ) : evaluation.rfcResult ? (
+                      <ResultCard result={evaluation.rfcResult} />
+                    ) : null}
+                  </>
+                )}
+              </div>
 
               {!evaluation.reverseResult && (
                 <>
-                  {/* Dual Store & RFC Results (e.g. for 4-letter locations like ABCD) */}
-                  {evaluation.storeResult && evaluation.rfcResult ? (
-                    <div className="dual-results-wrapper">
-                      <div className="dual-results-banner" role="status">
-                        <div className="dual-banner-badge">Dual System Comparison</div>
-                        <p className="dual-banner-text">
-                          <strong>4-Letter Location Detected:</strong> This code is used in both systems with different check character algorithms.
-                          <strong> Store</strong> uses a NATO word (e.g. <em>{evaluation.storeResult.checkChar}</em>), while <strong>RFC</strong> uses two spoken digits (e.g. <em>{evaluation.rfcResult.checkChar}</em>).
-                        </p>
-                      </div>
-                      <div className="dual-results-grid">
-                        <ResultCard result={evaluation.storeResult} />
-                        <ResultCard result={evaluation.rfcResult} />
-                      </div>
-                    </div>
-                  ) : evaluation.storeResult ? (
-                    <ResultCard result={evaluation.storeResult} />
-                  ) : evaluation.rfcResult ? (
-                    <ResultCard result={evaluation.rfcResult} />
-                  ) : null}
-
-                  {/* Unified Voice Confusion Panel (Milestone 6) */}
+                  {/* Unified Voice Confusion Panel (Milestone 6): right-hand column on wide screens */}
                   <VoiceConfusionPanel
                     currentLocation={query}
                     onSelectLocation={handleSelectQuery}

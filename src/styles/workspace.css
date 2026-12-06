@@ -1,0 +1,127 @@
+/* ==========================================================================
+   Calculator workspace: check character and voice confusion analysis together
+   Loaded last so it can tighten the earlier card styles.
+   ========================================================================== */
+
+/* Phones: input + result stay direct members of the sticky stack */
+.calc-primary {
+  display: contents;
+}
+
+@media (min-width: 601px) {
+  .calc-primary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    min-width: 0;
+  }
+
+  /* Input card: tighter, without the badge that repeats the active mode tab */
+  /* The container gap already separates the tabs from the calculator */
+  .app-container--workspace .app-nav-tabs {
+    margin-bottom: 0;
+  }
+
+  .input-card {
+    padding: 1rem 1.125rem;
+    gap: 0.625rem;
+  }
+
+  .input-hint-badge {
+    display: none;
+  }
+
+  .location-input {
+    font-size: 1.5rem;
+    padding: 0.5rem 3rem 0.5rem 0.875rem;
+  }
+
+  .input-feedback-container p {
+    margin: 0;
+  }
+
+  /* Once a result status shows, the generic instruction above it is noise */
+  .input-feedback-container:has(.input-status-hint) .input-helper-text {
+    display: none;
+  }
+
+  /* Result card: the check character and headset readout, without filler */
+  .result-card {
+    padding: 1rem 1.25rem;
+    gap: 0.75rem;
+  }
+
+  .check-character-display {
+    padding: 0;
+  }
+
+  .check-char-title {
+    font-size: 0.6875rem;
+  }
+
+  .check-char-value {
+    font-size: clamp(2rem, 4.5vw, 2.75rem);
+  }
+
+  .check-char-format-hint {
+    display: none;
+  }
+
+  .spoken-text-container {
+    padding: 0.5rem 0.875rem;
+  }
+
+  .spoken-phrase {
+    font-size: 1rem;
+  }
+}
+
+/* Wide screens: two columns, check character on the left, analysis on the right */
+@media (min-width: 1000px) {
+  .app-container--workspace {
+    max-width: 1200px;
+  }
+
+  body:has(.app-container--workspace) .header-content {
+    max-width: 1200px;
+  }
+
+  .app-container--workspace .app-nav-tabs {
+    width: 100%;
+    max-width: 680px;
+  }
+
+  .app-container--workspace .calculator-sticky-stack:has(> .vc-panel) {
+    display: grid;
+    grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  /* Keep the check character in view while scrolling through the analysis */
+  .app-container--workspace .calculator-sticky-stack:has(> .vc-panel) > .calc-primary {
+    position: sticky;
+    top: 5.5rem;
+  }
+
+  /* Narrow column: badge and Listen/Copy on one line */
+  .app-container--workspace .calc-primary .result-header {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .app-container--workspace .calc-primary .badge-divider,
+  .app-container--workspace .calc-primary .badge-system-tag + .badge-divider + span {
+    display: none;
+  }
+
+  .app-container--workspace .calc-primary .dual-results-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Nothing to analyse yet (empty input, reverse lookup): keep the input a readable width */
+  .app-container--workspace .calculator-sticky-stack:not(:has(> .vc-panel)) > .calc-primary {
+    width: 100%;
+    max-width: 680px;
+  }
+}
