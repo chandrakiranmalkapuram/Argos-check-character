@@ -9,7 +9,8 @@ import { ReportPreviewModal } from './ReportPreviewModal.tsx';
 interface ReportSubmissionFormProps {
   currentUser: AuthUser | null;
   onOpenAuth?: () => void;
-  onSuccessSubmission?: () => void;
+  /** Called with the reported codes once the report is saved. */
+  onSuccessSubmission?: (voicedLocation: string, foundLocation: string) => void;
   /** Prefills "voiced location" (e.g. 28X- from the calculator's "Found it?" link). */
   initialVoicedLocation?: string;
 }
@@ -110,6 +111,9 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
           : 'Location correction shared successfully! Newly submitted reports are immediately recorded in the community database and visible to all visitors.');
       setSuccessMessage(successText);
 
+      const savedVoiced = normaliseLocationCode(voicedLocation);
+      const savedFound = normaliseLocationCode(foundLocation);
+
       // Reset form
       setVoicedLocation('');
       setFoundLocation('');
@@ -119,7 +123,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
       setErrors({});
 
       if (onSuccessSubmission) {
-        onSuccessSubmission();
+        onSuccessSubmission(savedVoiced, savedFound);
       }
     } catch (err: any) {
       setServerError(err?.message || 'An unexpected network error occurred.');
@@ -130,52 +134,24 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
   };
 
   return (
-    <div className="vc-card">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          marginBottom: '1rem'
-        }}
-      >
-        <div>
-          <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem', color: 'var(--navy-900)' }}>
-            Share Location Correction
-          </h2>
-          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--slate-500)' }}>
-            Record what you heard versus what you found to help all pickers navigate confusable or unreferenced zones.
-          </p>
-        </div>
+    <div className="vr-panel vr-form">
+      <div className="vr-form-head">
+        <h2 className="vr-form-title">Report a mix-up</h2>
+        <p className="vr-form-lead">
+          The headset took the wrong code? Enter both codes. Your report is shared straight away, and anyone who searches either code will see it.
+        </p>
         {currentUser ? (
-          <div className="vc-badge vc-badge-community" style={{ padding: '0.3rem 0.6rem' }}>
-            <span>Signed in as <strong>{currentUser.email}</strong></span>
-          </div>
+          <p className="vr-form-who">Signed in as <strong>{currentUser.email}</strong></p>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <div className="vc-badge vc-badge-pending" style={{ padding: '0.3rem 0.6rem', background: 'var(--slate-100)', color: 'var(--slate-700)', borderColor: 'var(--slate-300)' }}>
-              <span>Public Submission (No login required)</span>
-            </div>
-            {onOpenAuth && (
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--blue-600)',
-                  fontSize: '0.75rem',
-                  textDecoration: 'underline',
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              >
-                Sign in (Optional)
-              </button>
-            )}
-          </div>
+          onOpenAuth && (
+            <p className="vr-form-who">
+              No sign-in needed.{' '}
+              <button type="button" className="vr-link" onClick={onOpenAuth}>
+                Sign in
+              </button>{' '}
+              to keep a list of your reports.
+            </p>
+          )
         )}
       </div>
 
@@ -209,36 +185,6 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
           </div>
         </div>
       )}
-
-      {/* Observation Explanation Notice */}
-      <div
-        className="vc-disclaimer"
-        style={{
-          marginBottom: '1.25rem',
-          background: 'var(--blue-50, #eff6ff)',
-          borderColor: 'var(--blue-200, #bfdbfe)'
-        }}
-      >
-        <svg
-          className="vc-disclaimer-icon"
-          style={{ color: 'var(--blue-600, #2563eb)' }}
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="16" x2="12" y2="12" />
-          <line x1="12" y1="8" x2="12.01" y2="8" />
-        </svg>
-        <div style={{ fontSize: '0.8125rem', color: 'var(--blue-900, #1e3a8a)', lineHeight: 1.45 }}>
-          <strong>Reported Observation:</strong> A contribution records a reported stockroom observation,
-          not guaranteed proof of a universal pronunciation rule. Newly submitted reports are published
-          straight away and used in suggestions for everyone. Reports flagged by 3 different people are hidden automatically.
-        </div>
-      </div>
 
       {/* Success Notification */}
       {successMessage && (
@@ -321,14 +267,13 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
           {/* Voiced Location */}
           <div className="vc-form-group">
             <label htmlFor="voiced-location-input" className="vc-form-label">
-              <span>Voiced location <span style={{ color: 'var(--rose-500)' }}>*</span></span>
-              <span className="vc-form-hint">Heard/spoken verbally (e.g. 08MN, 16ZG, 81ZE, 01MM)</span>
+              <span>Code the headset said or heard <span style={{ color: 'var(--rose-500)' }}>*</span></span>
             </label>
             <input
               id="voiced-location-input"
               type="text"
               className={`vc-input vc-input-code ${errors.voiced_location ? 'has-error' : ''}`}
-              placeholder="e.g. 08MN"
+              placeholder="e.g. S2GH"
               value={voicedLocation}
               onChange={e => {
                 setVoicedLocation(e.target.value.toUpperCase());
@@ -363,14 +308,13 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
           {/* Found Location */}
           <div className="vc-form-group">
             <label htmlFor="found-location-input" className="vc-form-label">
-              <span>Found location <span style={{ color: 'var(--rose-500)' }}>*</span></span>
-              <span className="vc-form-hint">Physical shelf confirmed (e.g. 20AN, 16JA, 50ER, Z01B)</span>
+              <span>The real shelf <span style={{ color: 'var(--rose-500)' }}>*</span></span>
             </label>
             <input
               id="found-location-input"
               type="text"
               className={`vc-input vc-input-code ${errors.found_location ? 'has-error' : ''}`}
-              placeholder="e.g. 20AN"
+              placeholder="e.g. 21GH"
               value={foundLocation}
               onChange={e => {
                 setFoundLocation(e.target.value.toUpperCase());
@@ -418,7 +362,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
         {/* Reason for Confusion */}
         <div className="vc-form-group">
           <label className="vc-form-label">
-            <span>Operational Reason for Confusion</span>
+            <span>Why did it happen?</span>
           </label>
           <div className="vc-reason-grid" role="radiogroup" aria-label="Reason for confusion">
             {VOICE_CONFUSION_REASONS.map(item => (
@@ -446,24 +390,23 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
         {/* Details (Optional) */}
         <div className="vc-form-group">
           <label htmlFor="details-textarea" className="vc-form-label">
-            <span>Context / Warehouse Observation (Optional)</span>
-            <span className="vc-form-hint">E.g., Headset phrasing difference, radio noise, aisle echo</span>
+            <span>Note (optional)</span>
           </label>
           <textarea
             id="details-textarea"
             className={`vc-textarea ${errors.details ? 'has-error' : ''}`}
             rows={3}
-            placeholder="Describe what occurred (e.g., Heard 'zero-eight' but stock was in aisle 20; bulk prefix confusion)..."
+            placeholder="e.g. Said TWO ONE GOLF HOTEL, headset took SECURITY TWO GOLF HOTEL"
             value={details}
             onChange={e => setDetails(e.target.value)}
             maxLength={500}
           />
-          <div className="vc-char-counter">{details.length} / 500 characters</div>
+          {details.length > 400 && <div className="vc-char-counter">{details.length} / 500</div>}
           {errors.details && <div className="vc-error-msg">{errors.details}</div>}
         </div>
 
         {/* Submit Action */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
+        <div className="vr-form-submit">
           <button type="submit" className="vc-btn vc-btn-primary">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -471,7 +414,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
               <line x1="20" y1="8" x2="20" y2="14" />
               <line x1="23" y1="11" x2="17" y2="11" />
             </svg>
-            <span>Share location correction</span>
+            <span>Report mix-up</span>
           </button>
         </div>
       </form>

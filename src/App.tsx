@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Header } from './components/Header.tsx';
+import { Header, type AppTab } from './components/Header.tsx';
 import { CalculatorInput } from './components/CalculatorInput.tsx';
 import { ResultCard } from './components/ResultCard.tsx';
 import { VoiceConfusionPanel } from './components/VoiceConfusionPanel.tsx';
@@ -76,7 +76,7 @@ export function App() {
     return () => clearTimeout(timer);
   }, [query, evaluation, activeMode, addSearch]);
 
-  const [activeAppTab, setActiveAppTab] = useState<'calculator' | 'voice-confusion'>('calculator');
+  const [activeAppTab, setActiveAppTab] = useState<AppTab>('calculator');
   const [voiceConfusionQuery, setVoiceConfusionQuery] = useState('');
 
   const handleSelectQuery = (newQuery: string) => {
@@ -102,6 +102,11 @@ export function App() {
   return (
     <>
       <Header
+        activeTab={activeAppTab}
+        onTabChange={tab => {
+          setActiveAppTab(tab);
+          window.scrollTo({ top: 0 });
+        }}
         onOpenInfo={() => setIsInfoOpen(true)}
         currentUser={currentUser}
         onOpenAuth={() => setIsHeaderAuthOpen(true)}
@@ -109,51 +114,6 @@ export function App() {
       />
 
       <main className={`app-container ${activeAppTab === 'calculator' ? 'app-container--workspace' : ''}`}>
-        {/* Top-Level Navigation Switcher */}
-        <nav className="app-nav-tabs" role="tablist" aria-label="Main Application Views">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeAppTab === 'calculator'}
-            className={`app-nav-tab ${activeAppTab === 'calculator' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveAppTab('calculator');
-            }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="4" y="2" width="16" height="20" rx="2" />
-              <line x1="8" y1="6" x2="16" y2="6" />
-              <line x1="16" y1="14" x2="16" y2="18" />
-              <line x1="8" y1="10" x2="8.01" y2="10" />
-              <line x1="12" y1="10" x2="12.01" y2="10" />
-              <line x1="16" y1="10" x2="16.01" y2="10" />
-              <line x1="8" y1="14" x2="8.01" y2="14" />
-              <line x1="12" y1="14" x2="12.01" y2="14" />
-              <line x1="8" y1="18" x2="8.01" y2="18" />
-              <line x1="12" y1="18" x2="12.01" y2="18" />
-            </svg>
-            <span className="app-nav-tab-label--desktop">Check Character Calculator</span>
-            <span className="app-nav-tab-label--mobile">Calculator</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeAppTab === 'voice-confusion'}
-            className={`app-nav-tab ${activeAppTab === 'voice-confusion' ? 'active' : ''}`}
-            onClick={() => setActiveAppTab('voice-confusion')}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-              <line x1="12" y1="19" x2="12" y2="23" />
-              <line x1="8" y1="23" x2="16" y2="23" />
-            </svg>
-            <span className="app-nav-tab-label--desktop">Voice Confusion Reference</span>
-            <span className="app-nav-tab-label--mobile">Voice reference</span>
-          </button>
-        </nav>
-
         {activeAppTab === 'calculator' ? (
           <>
             <div className="calculator-sticky-stack">
@@ -190,6 +150,18 @@ export function App() {
                     ) : null}
                   </>
                 )}
+
+                {/* Recent searches: left column on wide screens, last on phones */}
+                <SearchHistory
+                  history={history}
+                  onSelectQuery={handleSelectQuery}
+                  onRemoveItem={removeSearch}
+                  onClearHistory={clearHistory}
+                />
+
+                <p className="workspace-disclaimer">
+                  Independent stockroom tool. Not affiliated with Argos or J Sainsbury plc. Calculations run in your browser.
+                </p>
               </div>
 
               {!evaluation.reverseResult && (
@@ -213,13 +185,6 @@ export function App() {
               />
             )}
 
-            {/* Local Storage Search History */}
-            <SearchHistory
-              history={history}
-              onSelectQuery={handleSelectQuery}
-              onRemoveItem={removeSearch}
-              onClearHistory={clearHistory}
-            />
           </>
         ) : (
           <VoiceConfusionView
