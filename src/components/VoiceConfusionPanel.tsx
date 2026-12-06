@@ -28,10 +28,16 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   onReportFoundLocation,
   debounceMs = 300
 }) => {
-  // Committed location state debounced from input (default 300ms)
-  const [committedLocation, setCommittedLocation] = useState<string>('');
+  // Committed location state debounced from input (default 300ms).
+  // The location present on mount is committed straight away, so the panel is
+  // there on first paint instead of appearing (and shifting the layout) 300ms later.
+  const initialLocation = currentLocation.trim().toUpperCase();
+  const [committedLocation, setCommittedLocation] = useState<string>(initialLocation);
+  const committedLocationRef = useRef<string>(initialLocation);
   const [evidence, setEvidence] = useState<EvidenceResult | null>(null);
-  const [isLoadingEvidence, setIsLoadingEvidence] = useState<boolean>(false);
+  const [isLoadingEvidence, setIsLoadingEvidence] = useState<boolean>(
+    initialLocation.length > 0 && parseLocationCode(initialLocation).kind === 'supported'
+  );
   const [isMobileExpanded, setIsMobileExpanded] = useState(false);
 
   // Arithmetic pool lazy computation & pagination state
@@ -53,6 +59,9 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   useEffect(() => {
     const trimmed = currentLocation.trim().toUpperCase();
     const timer = setTimeout(() => {
+      // Unchanged (e.g. on mount, or typed and undone): keep the current evidence
+      if (trimmed === committedLocationRef.current) return;
+      committedLocationRef.current = trimmed;
       setCommittedLocation(trimmed);
       setEvidence(null);
       setIsLoadingEvidence(trimmed.length > 0 && parseLocationCode(trimmed).kind === 'supported');

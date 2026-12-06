@@ -164,27 +164,30 @@ export function App() {
                 </p>
               </div>
 
-              {!evaluation.reverseResult && (
-                <>
-                  {/* Unified Voice Confusion Panel (Milestone 6): right-hand column on wide screens */}
+              {/* Right-hand column on wide screens: always present, so the layout never jumps */}
+              <div className="calc-analysis">
+                {evaluation.reverseResult ? (
+                  <ReverseLookupView
+                    result={evaluation.reverseResult}
+                    onSelectLocation={handleSelectQuery}
+                  />
+                ) : (
                   <VoiceConfusionPanel
                     currentLocation={query}
                     onSelectLocation={handleSelectQuery}
                     onOpenVoiceConfusionReports={handleOpenVoiceConfusionForLocation}
                     onReportFoundLocation={handleReportFoundLocation}
                   />
-                </>
-              )}
+                )}
+
+                {!query.trim() && (
+                  <div className="calc-analysis-empty">
+                    <strong>Voice confusion risk</strong>
+                    <span>Type a shelf location on the left to see which codes the headset could mix it up with.</span>
+                  </div>
+                )}
+              </div>
             </div>
-
-            {/* Reverse Lookup View */}
-            {evaluation.reverseResult && (
-              <ReverseLookupView
-                result={evaluation.reverseResult}
-                onSelectLocation={handleSelectQuery}
-              />
-            )}
-
           </>
         ) : (
           <VoiceConfusionView
