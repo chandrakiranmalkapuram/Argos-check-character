@@ -17,6 +17,45 @@ import './styles/app.css';
 import './styles/voiceConfusion.css';
 import './styles/workspace.css';
 
+/**
+ * Phones: while the location box is focused the on-screen keyboard covers about
+ * half the screen. Mark <html> with "is-typing" so CSS can switch to a compact
+ * layout that fits above the keyboard; the roomy layout returns on Done/blur.
+ */
+function useTypingMode() {
+  useEffect(() => {
+    const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const isLocationInput = (el: EventTarget | null) => el instanceof HTMLElement && el.id === 'location-query-input';
+    let clearTimer: ReturnType<typeof setTimeout> | undefined;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (!isLocationInput(e.target) || !isTouch()) return;
+      clearTimeout(clearTimer);
+      document.documentElement.classList.add('is-typing');
+      // The browser scrolls the focused field into view while the keyboard animates in;
+      // the compact layout fits from the top, so bring it back to the top afterwards.
+      for (const delay of [0, 350]) timers.push(setTimeout(() => window.scrollTo({ top: 0 }), delay));
+    };
+
+    const onFocusOut = (e: FocusEvent) => {
+      if (!isLocationInput(e.target)) return;
+      // Let a tap that closed the keyboard land before the layout grows back
+      clearTimer = setTimeout(() => document.documentElement.classList.remove('is-typing'), 150);
+    };
+
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      clearTimeout(clearTimer);
+      timers.forEach(clearTimeout);
+      document.documentElement.classList.remove('is-typing');
+    };
+  }, []);
+}
+
 export function App() {
   const [query, setQuery] = useState('10AK');
   const [activeMode, setActiveMode] = useState<CheckMode>('auto');
@@ -32,6 +71,8 @@ export function App() {
 
     return () => unsubscribe();
   }, []);
+
+  useTypingMode();
 
   const { history, addSearch, removeSearch, clearHistory } = useSearchHistory();
   const lastRecordedQueryRef = useRef<string>('');
@@ -124,6 +165,7 @@ export function App() {
                   activeMode={activeMode}
                   onModeChange={setActiveMode}
                   guidanceText={evaluation.guidance}
+                  isResultReady={evaluation.hasResults}
                 />
 
                 {!evaluation.reverseResult && (

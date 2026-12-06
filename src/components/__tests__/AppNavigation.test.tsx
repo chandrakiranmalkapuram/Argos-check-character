@@ -57,3 +57,62 @@ describe('main navigation', () => {
     ]);
   });
 });
+
+describe('phone typing mode (keyboard open)', () => {
+  const setPointer = (coarse: boolean) => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: coarse && query.includes('coarse'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    })) as unknown as typeof window.matchMedia;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(evidenceAdapter, 'fetchEvidenceForLocation').mockResolvedValue({
+      kind: 'available',
+      reports: [],
+      isTruncated: false,
+      isHighTrustTruncated: false,
+      isUnverifiedTruncated: false
+    });
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    document.documentElement.classList.remove('is-typing');
+  });
+
+  it('switches to the compact layout while typing on a touch screen and back after Done', async () => {
+    setPointer(true);
+    render(<App />);
+    const input = screen.getByTestId('location-query-input');
+
+    fireEvent.focusIn(input);
+    expect(document.documentElement.classList.contains('is-typing')).toBe(true);
+
+    fireEvent.focusOut(input);
+    await new Promise(r => setTimeout(r, 200));
+    expect(document.documentElement.classList.contains('is-typing')).toBe(false);
+  });
+
+  it('marks the success status so the compact layout can drop it, but not errors', () => {
+    setPointer(true);
+    render(<App />);
+    const input = screen.getByTestId('location-query-input');
+    expect(screen.getByTestId('calculation-status').className).toContain('input-status-hint--ok');
+
+    fireEvent.change(input, { target: { value: '10A' } });
+    expect(screen.getByTestId('calculation-status').className).not.toContain('input-status-hint--ok');
+  });
+
+  it('never applies on a mouse-driven desktop', () => {
+    setPointer(false);
+    render(<App />);
+    fireEvent.focusIn(screen.getByTestId('location-query-input'));
+    expect(document.documentElement.classList.contains('is-typing')).toBe(false);
+  });
+});
+

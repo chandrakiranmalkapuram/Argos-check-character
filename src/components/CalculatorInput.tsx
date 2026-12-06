@@ -10,6 +10,8 @@ interface CalculatorInputProps {
   activeMode: CheckMode;
   onModeChange: (mode: CheckMode) => void;
   guidanceText?: string;
+  /** True when the status line is a success message rather than a hint or error. */
+  isResultReady?: boolean;
 }
 
 const EXAMPLE_QUICK_CHIPS = [
@@ -29,7 +31,8 @@ export const CalculatorInput: React.FC<CalculatorInputProps> = ({
   onQueryChange,
   activeMode,
   onModeChange,
-  guidanceText
+  guidanceText,
+  isResultReady = false
 }) => {
   const modeConfig = MODE_CONFIG[activeMode] ?? MODE_CONFIG.auto;
 
@@ -130,7 +133,7 @@ export const CalculatorInput: React.FC<CalculatorInputProps> = ({
           <p
             id="calculation-status"
             data-testid="calculation-status"
-            className="input-status-hint"
+            className={`input-status-hint ${isResultReady ? 'input-status-hint--ok' : ''}`}
           >
             {guidanceText}
           </p>
