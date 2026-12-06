@@ -119,6 +119,7 @@ export function App() {
 
   const [activeAppTab, setActiveAppTab] = useState<AppTab>('calculator');
   const [voiceConfusionQuery, setVoiceConfusionQuery] = useState('');
+  const [voiceConfusionFound, setVoiceConfusionFound] = useState('');
 
   const handleSelectQuery = (newQuery: string) => {
     setQuery(newQuery);
@@ -134,10 +135,12 @@ export function App() {
   };
 
   // "Found it? Report where the item really was" opens the form with the voiced code filled in
-  const handleReportFoundLocation = (voiced: string) => {
+  const handleReportFoundLocation = (voiced: string, found = '') => {
     setVoiceConfusionQuery(voiced);
+    setVoiceConfusionFound(found);
     setVoiceConfusionTab('submit');
     setActiveAppTab('voice-confusion');
+    window.scrollTo({ top: 0 });
   };
 
   return (
@@ -219,6 +222,7 @@ export function App() {
                     onSelectLocation={handleSelectQuery}
                     onOpenVoiceConfusionReports={handleOpenVoiceConfusionForLocation}
                     onReportFoundLocation={handleReportFoundLocation}
+                    onReportMixUp={handleReportFoundLocation}
                   />
                 )}
 
@@ -235,6 +239,7 @@ export function App() {
           <VoiceConfusionView
             onSelectLocation={handleSelectQuery}
             initialLocationQuery={voiceConfusionQuery}
+            initialFoundLocation={voiceConfusionFound}
             initialTab={voiceConfusionTab}
           />
         )}

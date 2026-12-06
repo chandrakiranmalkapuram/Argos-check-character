@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { VoiceConfusionReport } from '../types.ts';
 import { VOICE_CONFUSION_REASONS } from '../types.ts';
 import { searchCommunityReports, confirmReport, flagReport, isPersistenceConfigured } from '../service.ts';
 import { subscribeToReportChanges } from '../reportUpdates.ts';
+import { predictFromReportedPatterns } from '../../logic/voiceConfusion/reportedPatterns.ts';
 
 interface ReportSearchProps {
   initialQuery?: string;
   onSelectLocation?: (loc: string) => void;
-  onRequestSubmitNew?: () => void;
+  /** Open the report form, optionally prefilled with the code the headset took and the real shelf. */
+  onRequestSubmitNew?: (heardCode?: string, realCode?: string) => void;
   /** One-off message shown above the list, e.g. after submitting a report. */
   initialNotice?: string;
 }
@@ -175,6 +177,14 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
     }
   };
 
+  // Mix-ups predicted from reported patterns for a searched code, minus ones already in the list
+  const predictions = useMemo(() => {
+    const listed = new Set(
+      reports.flatMap(r => [r.voiced_location || r.heard_location || '', r.found_location || r.actual_location || ''])
+    );
+    return predictFromReportedPatterns(searchTerm).filter(p => !listed.has(p.location));
+  }, [searchTerm, reports]);
+
   const countLine = searchTerm
     ? `${totalCount} report${totalCount === 1 ? '' : 's'} for "${searchTerm}"`
     : `${totalCount} report${totalCount === 1 ? '' : 's'}`;
@@ -252,7 +262,7 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
           </strong>
           <span>Did the headset take the wrong code? Tell everyone.</span>
           {onRequestSubmitNew && (
-            <button type="button" className="vc-btn vc-btn-primary" onClick={onRequestSubmitNew}>
+            <button type="button" className="vc-btn vc-btn-primary" onClick={() => onRequestSubmitNew()}>
               Report a mix-up
             </button>
           )}
@@ -365,6 +375,55 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {!isLoading && predictions.length > 0 && (
+        <section className="vr-predicted" aria-labelledby="vr-predicted-heading">
+          <h3 id="vr-predicted-heading" className="vr-predicted-title">
+            Predicted for {searchTerm} ({predictions.length})
+          </h3>
+          <p className="vr-predicted-lead">
+            Not reported yet. The headset has made the same kind of mistake on another code. If you see one happen, report it.
+          </p>
+          <div className="vr-list">
+            {predictions.map(pred => (
+              <article key={pred.location} className="vr-report vr-report--predicted">
+                <div className="vr-pair">
+                  <div className="vr-side">
+                    <span className="vr-side-label">Headset may take</span>
+                    <span className="vr-code">{pred.heardCode}</span>
+                  </div>
+                  <svg className="vr-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
+                  <div className="vr-side">
+                    <span className="vr-side-label">Real shelf</span>
+                    <span className="vr-code">{pred.realCode}</span>
+                  </div>
+                </div>
+                <p className="vr-meta">
+                  <span className="vr-source vr-source--predicted">Predicted</span>
+                  <span>{pred.pattern.description}, as in {pred.pattern.example}</span>
+                  {pred.sameCheckChar && (
+                    <span className="vr-same-check">Same check character ({pred.checkChar}): the headset won&apos;t catch it</span>
+                  )}
+                </p>
+                {onRequestSubmitNew && (
+                  <div className="vr-actions">
+                    <button
+                      type="button"
+                      className="vc-btn vc-btn-secondary vr-seen"
+                      onClick={() => onRequestSubmitNew(pred.heardCode, pred.realCode)}
+                    >
+                      Seen it? Report it
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

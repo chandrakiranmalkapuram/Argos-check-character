@@ -930,3 +930,113 @@
     min-height: 48px;
   }
 }
+
+/* ---------- 5. Predicted mix-ups (from patterns in real reports) ---------- */
+/* Dashed outline and a "Predicted" tag: never mistaken for a real report */
+.vc-predicted-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border: 1px dashed var(--violet-300, #c4b5fd);
+  border-radius: var(--radius-md);
+  background: var(--violet-50, #f5f3ff);
+}
+
+.vc-predicted-code {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--slate-300);
+  text-underline-offset: 4px;
+}
+
+.vc-predicted-code:hover {
+  color: var(--blue-700, #1d4ed8);
+}
+
+.vc-badge--predicted,
+.vr-source--predicted {
+  color: var(--violet-700, #6d28d9);
+}
+
+.vc-badge--predicted {
+  background: var(--white);
+  border-color: var(--violet-300, #c4b5fd);
+}
+
+.vc-badge--same-check-risk {
+  background: var(--amber-50);
+  color: var(--amber-800);
+  border-color: var(--amber-300, #fcd34d);
+}
+
+.vc-predicted-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--slate-700);
+}
+
+.vc-predicted-report {
+  align-self: flex-start;
+  min-height: 36px;
+  font-size: 0.8125rem;
+}
+
+.vr-predicted {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--slate-200);
+}
+
+.vr-predicted-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--navy-900);
+}
+
+.vr-predicted-lead {
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--slate-600);
+}
+
+.vr-report--predicted {
+  border-style: dashed;
+  border-color: var(--violet-300, #c4b5fd);
+  background: var(--violet-50, #f5f3ff);
+}
+
+.vr-same-check {
+  font-weight: 600;
+  color: var(--amber-800);
+}
+
+@media (max-width: 600px) {
+  .vc-predicted-card .vc-candidate-header {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .vc-predicted-card .vc-candidate-header > * {
+    width: auto;
+  }
+
+  .vc-predicted-card .vc-predicted-code {
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .vc-predicted-report {
+    align-self: stretch;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

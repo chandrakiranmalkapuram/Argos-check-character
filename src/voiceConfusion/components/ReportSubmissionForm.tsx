@@ -13,16 +13,18 @@ interface ReportSubmissionFormProps {
   onSuccessSubmission?: (voicedLocation: string, foundLocation: string) => void;
   /** Prefills "voiced location" (e.g. 28X- from the calculator's "Found it?" link). */
   initialVoicedLocation?: string;
+  initialFoundLocation?: string;
 }
 
 export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
   currentUser,
   onOpenAuth,
   onSuccessSubmission,
-  initialVoicedLocation = ''
+  initialVoicedLocation = '',
+  initialFoundLocation = ''
 }) => {
   const [voicedLocation, setVoicedLocation] = useState(initialVoicedLocation.trim().toUpperCase());
-  const [foundLocation, setFoundLocation] = useState('');
+  const [foundLocation, setFoundLocation] = useState(initialFoundLocation.trim().toUpperCase());
   const [reason, setReason] = useState<VoiceConfusionReason>('similar_sounding');
   const [details, setDetails] = useState('');
 

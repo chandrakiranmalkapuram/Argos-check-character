@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { App } from '../../App.tsx';
 import * as evidenceAdapter from '../../voiceConfusion/evidenceAdapter.ts';
 
@@ -113,6 +113,36 @@ describe('phone typing mode (keyboard open)', () => {
     render(<App />);
     fireEvent.focusIn(screen.getByTestId('location-query-input'));
     expect(document.documentElement.classList.contains('is-typing')).toBe(false);
+  });
+});
+
+describe('reporting a predicted mix-up', () => {
+  beforeEach(() => {
+    vi.spyOn(evidenceAdapter, 'fetchEvidenceForLocation').mockResolvedValue({
+      kind: 'available',
+      reports: [],
+      isTruncated: false,
+      isHighTrustTruncated: false,
+      isUnverifiedTruncated: false
+    });
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('opens the report form with both codes filled in', async () => {
+    render(<App />);
+    fireEvent.change(screen.getByTestId('location-query-input'), { target: { value: '58AM' } });
+
+    const reportButton = await screen.findByRole('button', { name: /Seen it\? Report S8AM → 58AM/ }, { timeout: 2000 });
+    fireEvent.click(reportButton);
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Report a mix-up' })).toBeTruthy());
+    expect((screen.getByLabelText(/Code the headset said or heard/) as HTMLInputElement).value).toBe('S8AM');
+    expect((screen.getByLabelText(/The real shelf/) as HTMLInputElement).value).toBe('58AM');
   });
 });
 
