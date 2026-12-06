@@ -5,6 +5,7 @@ import { fetchEvidenceForLocation } from '../voiceConfusion/evidenceAdapter.ts';
 import { subscribeToReportChanges } from '../voiceConfusion/reportUpdates.ts';
 import { isRelativeLocationCode, suggestFoundLocations } from '../logic/voiceConfusion/foundLocations.ts';
 import { FoundLocationsSection } from './FoundLocationsSection.tsx';
+import { predictFromReportedPatterns } from '../logic/voiceConfusion/reportedPatterns.ts';
 import type {
   SuggestionResult,
   ConfusionCandidate,
@@ -18,6 +19,8 @@ export interface VoiceConfusionPanelProps {
   onOpenVoiceConfusionReports?: (location: string) => void;
   /** "Found it?" on relative codes: open the report form prefilled with the voiced code. */
   onReportFoundLocation?: (voicedLocation: string) => void;
+  /** "Seen it? Report it" on a predicted mix-up: open the report form with both codes. */
+  onReportMixUp?: (heardCode: string, realCode: string) => void;
   debounceMs?: number;
 }
 
@@ -26,6 +29,7 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   onSelectLocation,
   onOpenVoiceConfusionReports,
   onReportFoundLocation,
+  onReportMixUp,
   debounceMs = 300
 }) => {
   // Committed location state debounced from input (default 300ms).
@@ -259,6 +263,14 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   const reportedPairs = suggestionResult.reportedPairs || [];
   const differentCheckReports = suggestionResult.differentCheckCommunityReports || [];
   const soundAlikeCheckCount = differentCheckReports.filter(d => d.checkWordsSoundAlike).length;
+  // Mix-ups predicted from patterns in real reports, minus codes already reported for this location
+  const alreadyReported = new Set([
+    ...reportedPairs.map(p => p.reportedLocation),
+    ...differentCheckReports.map(d => d.reportedLocation)
+  ]);
+  const patternPredictions = predictFromReportedPatterns(committedLocation).filter(
+    p => !alreadyReported.has(p.location)
+  );
   const isSpecialFacilityInput =
     suggestionResult.parsed?.kind === 'supported' &&
     suggestionResult.parsed.pattern === 'cash_office_collection_point';
@@ -282,9 +294,10 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
   const reportsPrefix = communityReportCount > 0
     ? `${communityReportCount} community report${communityReportCount === 1 ? '' : 's'} · `
     : '';
+  const predictedPrefix = patternPredictions.length > 0 ? `${patternPredictions.length} predicted · ` : '';
   const compactSummary = closeSoundAlikes.length === 0
-    ? `Voice confusion: ${reportsPrefix}No close sound-alikes · ${possibleMatches.length} possible · Tap to review`
-    : `Voice confusion: ${reportsPrefix}${closeSoundAlikes.length} close sound-alike${closeSoundAlikes.length === 1 ? '' : 's'} · ${possibleMatches.length} possible · Tap to review`;
+    ? `Voice confusion: ${reportsPrefix}${predictedPrefix}No close sound-alikes · ${possibleMatches.length} possible · Tap to review`
+    : `Voice confusion: ${reportsPrefix}${predictedPrefix}${closeSoundAlikes.length} close sound-alike${closeSoundAlikes.length === 1 ? '' : 's'} · ${possibleMatches.length} possible · Tap to review`;
 
   return (
     <section
@@ -424,6 +437,64 @@ export const VoiceConfusionPanel: React.FC<VoiceConfusionPanelProps> = ({
                     </summary>
                     <p className="vc-reporter-note-text">{diff.details.slice(0, 200)}</p>
                   </details>
+                )}
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION (a3): Predicted from patterns in real reports. Clearly not reports themselves. */}
+      {patternPredictions.length > 0 && (
+        <div
+          key={`predicted-${committedLocation}`}
+          className="vc-section vc-section--predicted"
+          aria-labelledby="vc-sec-predicted-heading"
+        >
+          <h4 id="vc-sec-predicted-heading" className="vc-section-title">
+            Predicted from reported patterns ({patternPredictions.length})
+          </h4>
+          <p className="vc-section-hint">
+            Not reported for {committedLocation} yet. The headset has made the same kind of mistake on another code.
+          </p>
+          <div className="vc-candidates-list" role="list">
+            {patternPredictions.map(pred => (
+              <article key={pred.location} className="vc-predicted-card" role="listitem">
+                <div className="vc-candidate-header">
+                  {onSelectLocation ? (
+                    <button
+                      type="button"
+                      className="vc-candidate-code vc-predicted-code"
+                      onClick={() => onSelectLocation(pred.location)}
+                      title={`Open ${pred.location} in the calculator`}
+                    >
+                      {pred.location}
+                    </button>
+                  ) : (
+                    <span className="vc-candidate-code">{pred.location}</span>
+                  )}
+                  <span className="vc-badge vc-badge--predicted">Predicted</span>
+                  <span className={`vc-badge ${pred.sameCheckChar ? 'vc-badge--same-check-risk' : 'vc-badge--diff-check'}`}>
+                    {pred.sameCheckChar
+                      ? `Same check character (${pred.checkChar}): headset won't catch it`
+                      : `Check: ${pred.checkChar} (different)`}
+                  </span>
+                </div>
+                <p className="vc-predicted-text">
+                  {pred.searchedIs === 'real'
+                    ? `The headset could take ${committedLocation} as ${pred.location}`
+                    : `If the headset gave ${committedLocation}, the real shelf could be ${pred.location}`}
+                  {' '}({pred.pattern.description}, as reported for {pred.pattern.example}
+                  {pred.pattern.basis === 'reference_example' ? ', a reference example' : ''}).
+                </p>
+                {onReportMixUp && (
+                  <button
+                    type="button"
+                    className="vc-btn vc-btn-secondary vc-predicted-report"
+                    onClick={() => onReportMixUp(pred.heardCode, pred.realCode)}
+                  >
+                    Seen it? Report {pred.heardCode} → {pred.realCode}
+                  </button>
                 )}
               </article>
             ))}

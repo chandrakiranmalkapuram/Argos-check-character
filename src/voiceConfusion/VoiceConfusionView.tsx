@@ -11,6 +11,8 @@ import type { AuthUser } from './types.ts';
 interface VoiceConfusionViewProps {
   onSelectLocation?: (location: string) => void;
   initialLocationQuery?: string;
+  /** Real shelf to prefill alongside the voiced code (e.g. from a predicted mix-up). */
+  initialFoundLocation?: string;
   /** Opens a specific sub-tab, e.g. 'submit' from the calculator's "Found it?" link. */
   initialTab?: SubTab;
 }
@@ -28,13 +30,16 @@ const SECTIONS: { id: SubTab; label: string; hint: string }[] = [
 export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
   onSelectLocation,
   initialLocationQuery = '',
+  initialFoundLocation = '',
   initialTab = 'search'
 }) => {
   const [activeTab, setActiveTab] = useState<SubTab>(initialTab);
   // Voiced code to prefill in the submission form
   const [prefillVoiced, setPrefillVoiced] = useState(initialTab === 'submit' ? initialLocationQuery : '');
-  const openSubmit = (voiced?: string) => {
+  const [prefillFound, setPrefillFound] = useState(initialTab === 'submit' ? initialFoundLocation : '');
+  const openSubmit = (voiced?: string, found?: string) => {
     setPrefillVoiced(voiced ?? '');
+    setPrefillFound(found ?? '');
     setActiveTab('submit');
   };
   // After a report is saved, show it in the list with a thank-you note
@@ -94,14 +99,15 @@ export const VoiceConfusionView: React.FC<VoiceConfusionViewProps> = ({
           initialQuery={searchSeed.query}
           initialNotice={searchSeed.notice}
           onSelectLocation={onSelectLocation}
-          onRequestSubmitNew={() => setActiveTab('submit')}
+          onRequestSubmitNew={(voiced, found) => openSubmit(voiced, found)}
         />
       )}
 
       {activeTab === 'submit' && (
         <ReportSubmissionForm
-          key={prefillVoiced}
+          key={`${prefillVoiced}|${prefillFound}`}
           initialVoicedLocation={prefillVoiced}
+          initialFoundLocation={prefillFound}
           currentUser={currentUser}
           onOpenAuth={() => handleOpenAuth('Sign in with your email to track your submitted reports.')}
           onSuccessSubmission={(voiced, found) => {

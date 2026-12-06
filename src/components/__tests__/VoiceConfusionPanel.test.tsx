@@ -761,7 +761,7 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
       expect(diffSection.compareDocumentPosition(closeSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       expect(
-        screen.getByRole('button', { name: /Voice confusion: 1 community report · No close sound-alikes/ })
+        screen.getByRole('button', { name: /Voice confusion: 1 community report · 2 predicted · No close sound-alikes/ })
       ).toBeTruthy();
     });
   });
@@ -845,6 +845,52 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
       await new Promise(r => setTimeout(r, 120));
       expect(screen.getByText(/Reported location S2GH/)).toBeTruthy();
       expect(spy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('9f. Predicted from reported patterns', () => {
+    const noReports = {
+      kind: 'available' as const,
+      reports: [],
+      isTruncated: false,
+      isHighTrustTruncated: false,
+      isUnverifiedTruncated: false
+    };
+
+    it('predicts S8AM for 58AM from the FIVE/SECURITY report, labelled as a prediction, with a one-tap report', async () => {
+      vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue(noReports);
+      const onReportMixUp = vi.fn();
+      const { container } = render(<VoiceConfusionPanel currentLocation="58AM" debounceMs={0} onReportMixUp={onReportMixUp} />);
+
+      const section = await waitFor(() => {
+        const el = container.querySelector('.vc-section--predicted') as HTMLElement;
+        expect(el).toBeTruthy();
+        return el;
+      });
+      expect(within(section).getByText(/Predicted from reported patterns \(1\)/)).toBeTruthy();
+      expect(within(section).getByText(/The headset could take 58AM as S8AM/)).toBeTruthy();
+      expect(within(section).getByText(/57DI → S7DI/)).toBeTruthy();
+      expect(section.closest('details')).toBeNull();
+
+      fireEvent.click(within(section).getByRole('button', { name: /Seen it\? Report S8AM → 58AM/ }));
+      expect(onReportMixUp).toHaveBeenCalledWith('S8AM', '58AM');
+    });
+
+    it('flags same-check-character predictions as ones the headset will not catch', async () => {
+      vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue(noReports);
+      const { container } = render(<VoiceConfusionPanel currentLocation="03AD" debounceMs={0} />);
+      await waitFor(() => expect(container.querySelector('.vc-section--predicted')).toBeTruthy());
+      expect(screen.getByText(/Same check character \(INDIA\): headset won't catch it/)).toBeTruthy();
+    });
+
+    it('does not predict a mix-up that is already reported for the location', async () => {
+      vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
+        ...noReports,
+        reports: [baseReport({ voiced_location: '58AM', found_location: 'S8AM', provenance: 'community_submitted' })]
+      });
+      const { container } = render(<VoiceConfusionPanel currentLocation="58AM" debounceMs={0} />);
+      await waitFor(() => expect(screen.getByText(/Reported location S8AM/)).toBeTruthy());
+      expect(container.querySelector('.vc-section--predicted')).toBeNull();
     });
   });
 
