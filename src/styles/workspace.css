@@ -150,43 +150,46 @@
   }
 
   /* Tablet: one readable column */
-  .app-container--workspace .calculator-sticky-stack,
-  .app-container--workspace > .reverse-results-card {
-    width: 100%;
-    max-width: 720px;
-    margin: 0 auto;
-  }
-
   .app-container--workspace .calculator-sticky-stack {
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
   }
+}
+
+/* Placeholder for the right-hand column before anything is typed (wide screens only) */
+.calc-analysis-empty {
+  display: none;
 }
 
 /*
  * Wide screens: the page itself does not scroll. The left pane (input, check
  * character, recent searches) stays put; only the analysis on the right scrolls.
+ * The layout depends only on being on the calculator, never on what has loaded,
+ * so nothing moves while the page starts up.
  */
 @media (min-width: 1000px) {
-  #root:has(.calculator-sticky-stack > .vc-panel) {
+  #root:has(.app-container--workspace) {
     height: 100vh;
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }
 
-  #root:has(.calculator-sticky-stack > .vc-panel) .app-footer {
+  #root:has(.app-container--workspace) .app-footer {
     display: none;
   }
 
-  .app-container--workspace:has(.calculator-sticky-stack > .vc-panel) {
+  .app-container--workspace {
     flex: 1;
     min-height: 0;
     padding-bottom: 1.25rem;
   }
 
-  .app-container--workspace .calculator-sticky-stack:has(> .vc-panel) {
+  .app-container--workspace .calculator-sticky-stack {
     display: grid;
     grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
     gap: 1.25rem;
@@ -195,27 +198,65 @@
     min-height: 0;
   }
 
-  .calculator-sticky-stack:has(> .vc-panel) > .calc-primary,
-  .calculator-sticky-stack > .vc-panel {
+  .app-container--workspace .calc-primary {
     min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 0 0.25rem 0.25rem 0;
+  }
+
+  .app-container--workspace .calc-primary > * {
+    flex-shrink: 0;
+  }
+
+  .app-container--workspace .calc-analysis {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* The analysis card fills the column and scrolls inside its own border */
+  .app-container--workspace .calc-analysis > .vc-panel,
+  .app-container--workspace .calc-analysis > .reverse-results-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
   }
 
-  .calculator-sticky-stack:has(> .vc-panel) > .calc-primary {
-    padding: 0 0.25rem 0.25rem 0;
-  }
-
-  .calculator-sticky-stack > .vc-panel {
-    align-self: stretch;
-  }
-
-  /* Sections keep their natural height so the pane scrolls instead of squashing them */
-  .calculator-sticky-stack > .vc-panel > *,
-  .calculator-sticky-stack > .vc-panel > .vc-panel-content > *,
-  .calculator-sticky-stack:has(> .vc-panel) > .calc-primary > * {
+  /* Sections keep their natural height so the card scrolls instead of squashing them */
+  .calc-analysis > .vc-panel > *,
+  .calc-analysis > .vc-panel > .vc-panel-content > *,
+  .calc-analysis > .reverse-results-card > * {
     flex-shrink: 0;
+  }
+
+  .calc-analysis-empty {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 2rem;
+    border: 2px dashed var(--slate-200);
+    border-radius: var(--radius-xl);
+    text-align: center;
+    font-size: 0.9375rem;
+    color: var(--slate-500);
+  }
+
+  .calc-analysis-empty strong {
+    color: var(--navy-900);
+    font-size: 1.0625rem;
+  }
+
+  /* While the panel is still showing the previous code, it wins over the placeholder */
+  .calc-analysis:has(> .vc-panel) .calc-analysis-empty {
+    display: none;
   }
 
   /* Narrow left pane: badge and Listen/Copy on one line, dual results stacked */

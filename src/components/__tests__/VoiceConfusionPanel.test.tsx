@@ -822,6 +822,32 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
     });
   });
 
+  describe('9e. No layout jump on page load', () => {
+    it('renders the analysis on the first paint instead of after the input debounce', () => {
+      vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockReturnValue(new Promise(() => {}));
+      const { container } = render(<VoiceConfusionPanel currentLocation="10AK" debounceMs={300} />);
+      // Synchronously, before any timer has run
+      expect(container.querySelector('.vc-panel')).toBeTruthy();
+      expect(screen.getAllByText(/Voice Confusion Risk Analysis/).length).toBeGreaterThan(0);
+    });
+
+    it('keeps evidence that loaded before the first debounce tick, without fetching twice', async () => {
+      const spy = vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
+        kind: 'available',
+        reports: [baseReport({ voiced_location: '21GH', found_location: 'S2GH', provenance: 'community_submitted' })],
+        isTruncated: false,
+        isHighTrustTruncated: false,
+        isUnverifiedTruncated: false
+      });
+      render(<VoiceConfusionPanel currentLocation="21GH" debounceMs={50} />);
+      await waitFor(() => expect(screen.getByText(/Reported location S2GH/)).toBeTruthy());
+      // Let the mount-time debounce fire; the report must still be on screen
+      await new Promise(r => setTimeout(r, 120));
+      expect(screen.getByText(/Reported location S2GH/)).toBeTruthy();
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('10. Model Details Disclosure: Numeric Distances Kept Strictly Inside', () => {
     it('contains no "%" or numeric decimal distances in default view, with distances visible only when "Model details" is opened', async () => {
       vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
