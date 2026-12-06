@@ -2,17 +2,21 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { VoiceConfusionReport } from '../types.ts';
 import { VOICE_CONFUSION_REASONS } from '../types.ts';
 import { searchCommunityReports, confirmReport, flagReport, isPersistenceConfigured } from '../service.ts';
+import { subscribeToReportChanges } from '../reportUpdates.ts';
 
 interface ReportSearchProps {
   initialQuery?: string;
   onSelectLocation?: (loc: string) => void;
   onRequestSubmitNew?: () => void;
+  /** One-off message shown above the list, e.g. after submitting a report. */
+  initialNotice?: string;
 }
 
 export const ReportSearch: React.FC<ReportSearchProps> = ({
   initialQuery = '',
   onSelectLocation,
-  onRequestSubmitNew
+  onRequestSubmitNew,
+  initialNotice
 }) => {
   const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [reports, setReports] = useState<VoiceConfusionReport[]>([]);
@@ -20,10 +24,10 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(initialNotice ?? null);
 
   // Track reports confirmed or flagged in the current session
   const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
@@ -80,14 +84,18 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
     };
   }, [searchTerm, fetchReports]);
 
+  // Refresh the list whenever anyone adds, confirms or flags a report
+  const liveRef = useRef({ searchTerm, page });
+  useEffect(() => {
+    liveRef.current = { searchTerm, page };
+  }, [searchTerm, page]);
+  useEffect(
+    () => subscribeToReportChanges(() => fetchReports(liveRef.current.searchTerm, liveRef.current.page)),
+    [fetchReports]
+  );
+
   const handleClear = () => {
     setSearchTerm('');
-  };
-
-  const handleRefresh = () => {
-    fetchReports(searchTerm, page);
-    setActionNotice('Reference database refreshed.');
-    setTimeout(() => setActionNotice(null), 3000);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -167,179 +175,95 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
     }
   };
 
+  const countLine = searchTerm
+    ? `${totalCount} report${totalCount === 1 ? '' : 's'} for "${searchTerm}"`
+    : `${totalCount} report${totalCount === 1 ? '' : 's'}`;
+
   return (
-    <div className="vc-card">
-      <div className="vc-card-header">
-        <div>
-          <h2 className="vc-card-title">Shared Voice Confusion Reference Database</h2>
-          <p className="vc-card-subtitle">
-            Community-reported observations of voice-confused and unreferenced locations across stockroom zones.
-          </p>
-        </div>
-
-        <div className="vc-search-toolbar">
-          {isPersistenceConfigured() && (
-            <span className="vc-live-pill" title="Results retrieved from shared community database">
-              <span className="vc-live-dot" aria-hidden="true" />
-              Live data
-            </span>
+    <div className="vr-panel">
+      {/* Search */}
+      <div className="vr-search-row">
+        <div className="vc-search-bar vr-search" role="search">
+          <svg className="vc-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            className="vc-search-input"
+            placeholder="Search a location, e.g. 21GH"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value.toUpperCase())}
+            aria-label="Search reported mix-ups by location"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+          {searchTerm && (
+            <button type="button" className="vc-search-clear" onClick={handleClear} aria-label="Clear search text">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           )}
-          <button
-            type="button"
-            className="vc-btn vc-btn-secondary"
-            onClick={handleRefresh}
-            title="Refresh latest community submissions"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <polyline points="23 4 23 10 17 10" />
-              <polyline points="1 20 1 14 7 14" />
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-            </svg>
-            <span>Refresh</span>
-          </button>
         </div>
-      </div>
-
-      {/* Demo-mode notice (live status is the pill next to Refresh) */}
-      {!isPersistenceConfigured() && (
-        <div className="vc-disclaimer vc-demo-notice fade-in">
-          <span aria-hidden="true">🔶</span>
-          <div>
-            <strong>Demonstration Mode (Local Sample Data)</strong>
-            <span className="vc-demo-notice-detail">
-              Displaying local sample demonstration records. Connect Supabase to search live community submissions.
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Action Notice Banner */}
-      {actionNotice && (
-        <div
-          className="vc-disclaimer fade-in"
-          style={{
-            background: 'var(--blue-50)',
-            borderColor: 'var(--blue-300)',
-            marginBottom: '1rem',
-            padding: '0.6rem 0.9rem'
-          }}
-        >
-          <span style={{ fontSize: '0.8125rem', color: 'var(--blue-900)' }}>{actionNotice}</span>
-        </div>
-      )}
-
-      {/* Search Input Bar */}
-      <div className="vc-search-bar" role="search">
-        <svg
-          className="vc-search-icon"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-
-        <input
-          type="text"
-          className="vc-search-input"
-          placeholder="Filter by voiced or found code, e.g. 08MN"
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value.toUpperCase())}
-          aria-label="Filter voice confusion reports by voiced or found location"
-        />
-
-        {searchTerm && (
-          <button
-            type="button"
-            className="vc-search-clear"
-            onClick={handleClear}
-            title="Clear search"
-            aria-label="Clear search text"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+        {isPersistenceConfigured() && (
+          <span className="vc-live-pill" title="Updates automatically when anyone reports a mix-up">
+            <span className="vc-live-dot" aria-hidden="true" />
+            Live
+          </span>
         )}
       </div>
 
-      {/* Loading State */}
-      {isLoading && (
-        <div className="vc-state-box" style={{ marginTop: '1.5rem' }}>
-          <div className="spinner" style={{ width: '28px', height: '28px' }} />
-          <span>Loading shared community voice confusion records...</span>
+      {!isPersistenceConfigured() && (
+        <p className="vr-note vr-note--demo">
+          <strong>Demonstration Mode (Local Sample Data)</strong>: showing sample reports only.
+        </p>
+      )}
+
+      {actionNotice && (
+        <p className="vr-note vr-note--info fade-in" role="status">
+          {actionNotice}
+        </p>
+      )}
+
+      {isLoading && reports.length === 0 && (
+        <div className="vr-state" role="status">
+          <div className="spinner" style={{ width: '24px', height: '24px' }} />
+          <span>Loading reports…</span>
         </div>
       )}
 
-      {/* Error State with Retry */}
       {!isLoading && hasError && (
-        <div className="vc-state-box" style={{ marginTop: '1.5rem', borderColor: 'var(--rose-300)' }}>
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--rose-600)" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <div style={{ fontWeight: 600, color: 'var(--rose-700)' }}>{errorMessage}</div>
+        <div className="vr-state vr-state--error" role="alert">
+          <strong>{errorMessage}</strong>
           <button type="button" className="vc-btn vc-btn-secondary" onClick={() => fetchReports(searchTerm, page)}>
             Retry
           </button>
         </div>
       )}
 
-      {/* Empty State */}
       {!isLoading && !hasError && reports.length === 0 && (
-        <div className="vc-state-box" style={{ marginTop: '1.5rem' }}>
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <div>
-            <div style={{ fontWeight: 600, color: 'var(--slate-800)', marginBottom: '0.25rem' }}>
-              {searchTerm ? `No reference reports found matching "${searchTerm}"` : 'No community reports recorded yet'}
-            </div>
-            <p style={{ margin: 0, fontSize: '0.8125rem' }}>
-              Have you experienced a voice misrecognition or unreferenced location for this shelf?
-            </p>
-          </div>
+        <div className="vr-state">
+          <strong>
+            {searchTerm ? `No reported mix-ups for "${searchTerm}"` : 'No community reports recorded yet'}
+          </strong>
+          <span>Did the headset take the wrong code? Tell everyone.</span>
           {onRequestSubmitNew && (
-            <button
-              type="button"
-              className="vc-btn vc-btn-primary"
-              onClick={onRequestSubmitNew}
-              style={{ marginTop: '0.5rem' }}
-            >
-              Share Location Correction
+            <button type="button" className="vc-btn vc-btn-primary" onClick={onRequestSubmitNew}>
+              Report a mix-up
             </button>
           )}
         </div>
       )}
 
-      {/* Results List */}
-      {!isLoading && !hasError && reports.length > 0 && (
+      {!hasError && reports.length > 0 && (
         <>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              marginTop: '1.25rem',
-              marginBottom: '0.5rem',
-              fontSize: '0.8125rem',
-              color: 'var(--slate-500)'
-            }}
-          >
-            <span>
-              Showing {reports.length} of {totalCount} shared reference report{totalCount === 1 ? '' : 's'}
-            </span>
-            {searchTerm && <span>Filtered by: "{searchTerm}"</span>}
-          </div>
+          <p className="vr-count">{countLine}</p>
 
-          <div className="vc-reports-list" role="feed" aria-label="Shared voice confusion records">
+          <div className="vr-list" role="feed" aria-label="Reported voice mix-ups" aria-busy={isLoading}>
             {reports.map(report => {
               const voicedCode = report.voiced_location || report.heard_location || '';
               const foundCode = report.found_location || report.actual_location || '';
@@ -349,185 +273,93 @@ export const ReportSearch: React.FC<ReportSearchProps> = ({
               const isDemoSample = !isPersistenceConfigured() && (report.id.startsWith('local-') || report.id.startsWith('00000000-'));
               const hasUserConfirmed = confirmedIds.has(report.id);
               const hasUserFlagged = flaggedIds.has(report.id);
+              const sourceLabel = isSeed
+                ? 'Reference example'
+                : isDemoSample
+                  ? 'Demo sample'
+                  : isConfirmed
+                    ? `Confirmed by ${confirmations}`
+                    : `Reported by ${confirmations}`;
+
+              const code = (value: string) =>
+                onSelectLocation ? (
+                  <button
+                    type="button"
+                    className="vr-code vr-code--link"
+                    onClick={() => onSelectLocation(value)}
+                    title={`Open ${value} in the calculator`}
+                  >
+                    {value}
+                  </button>
+                ) : (
+                  <span className="vr-code">{value}</span>
+                );
 
               return (
-                <article key={report.id} className="vc-report-card">
-                  <div className="vc-card-top-row">
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                      {isSeed ? (
-                        <span className="vc-badge vc-badge-pending" style={{ background: 'var(--slate-100)', color: 'var(--slate-700)', borderColor: 'var(--slate-300)' }}>
-                          📚 Reference Seed
-                        </span>
-                      ) : isDemoSample ? (
-                        <span className="vc-badge vc-badge-pending" style={{ background: 'var(--amber-50)', color: 'var(--amber-800)', borderColor: 'var(--amber-300)' }}>
-                          🧪 Demo Sample
-                        </span>
-                      ) : isConfirmed ? (
-                        <span className="vc-badge vc-badge-approved">
-                          ✅ Corroborated Community Report ({confirmations} confirmations)
-                        </span>
-                      ) : (
-                        <span className="vc-badge vc-badge-community">
-                          👥 Community Report (Unverified — {confirmations} report{confirmations > 1 ? 's' : ''})
-                        </span>
-                      )}
-
-                      <span
-                        className="vc-badge"
-                        style={{
-                          background: 'rgba(37, 99, 235, 0.08)',
-                          color: 'var(--blue-700, #1d4ed8)',
-                          borderColor: 'var(--blue-200, #bfdbfe)'
-                        }}
-                      >
-                        {confirmations} Confirmation{confirmations > 1 ? 's' : ''}
-                      </span>
+                <article key={report.id} className="vr-report">
+                  <div className="vr-pair">
+                    <div className="vr-side">
+                      <span className="vr-side-label">Said / heard</span>
+                      {code(voicedCode)}
                     </div>
-
-                    <span className="vc-report-date">{formatDate(report.created_at)}</span>
-                  </div>
-
-                  {/* Location Comparison */}
-                  <div className="vc-location-comparison">
-                    <div className="vc-loc-box">
-                      <span className="vc-loc-label">Voiced Location (Heard)</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span className="vc-loc-value">{voicedCode}</span>
-                        {onSelectLocation && (
-                          <button
-                            type="button"
-                            className="similar-loc-pill"
-                            onClick={() => onSelectLocation(voicedCode)}
-                            title={`Calculate check character for ${voicedCode}`}
-                            style={{ cursor: 'pointer', padding: '0.1rem 0.4rem', fontSize: '0.75rem' }}
-                          >
-                            Calculate
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="vc-loc-arrow" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                        <polyline points="12 5 19 12 12 19" />
-                      </svg>
-                    </div>
-
-                    <div className="vc-loc-box">
-                      <span className="vc-loc-label">Found Location (Physical)</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span className="vc-loc-value">{foundCode}</span>
-                        {onSelectLocation && (
-                          <button
-                            type="button"
-                            className="similar-loc-pill"
-                            onClick={() => onSelectLocation(foundCode)}
-                            title={`Calculate check character for ${foundCode}`}
-                            style={{ cursor: 'pointer', padding: '0.1rem 0.4rem', fontSize: '0.75rem' }}
-                          >
-                            Calculate
-                          </button>
-                        )}
-                      </div>
+                    <svg className="vr-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                      <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                    <div className="vr-side">
+                      <span className="vr-side-label">Really at</span>
+                      {code(foundCode)}
                     </div>
                   </div>
 
-                  {/* Reason & Details */}
-                  <div className="vc-report-reason-row">
-                    <strong>Operational Reason:</strong>
+                  <p className="vr-meta">
+                    <span className={`vr-source ${isConfirmed && !isSeed ? 'vr-source--confirmed' : ''}`}>{sourceLabel}</span>
                     <span>{getReasonLabel(report.reason)}</span>
-                  </div>
+                    <span>{formatDate(report.created_at)}</span>
+                  </p>
 
-                  {report.provenance !== 'seed_observation' && report.details && (
-                    <div className="vc-report-details">
-                      <strong>Reporter&apos;s note (free text, unverified):</strong> {report.details}
-                    </div>
+                  {!isSeed && report.details && (
+                    <p className="vr-quote">
+                      <span className="vr-quote-label">Reporter&apos;s note (free text, unverified):</span> <span>{report.details}</span>
+                    </p>
                   )}
 
-                  {/* Interactive Community Actions: Corroboration & Flagging */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                      marginTop: '0.75rem',
-                      paddingTop: '0.75rem',
-                      borderTop: '1px solid var(--slate-100)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className="vc-btn vc-btn-secondary"
-                        disabled={hasUserConfirmed}
-                        onClick={() => handleConfirm(report.id)}
-                        style={{
-                          fontSize: '0.75rem',
-                          padding: '0.25rem 0.6rem',
-                          color: hasUserConfirmed ? 'var(--emerald-700)' : undefined,
-                          borderColor: hasUserConfirmed ? 'var(--emerald-300)' : undefined
-                        }}
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>{hasUserConfirmed ? 'Confirmed (+1)' : 'Confirm observation (+1)'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="vc-btn vc-btn-secondary"
-                        disabled={hasUserFlagged}
-                        onClick={() => handleFlag(report.id)}
-                        style={{
-                          fontSize: '0.75rem',
-                          padding: '0.25rem 0.5rem',
-                          color: hasUserFlagged ? 'var(--rose-600)' : 'var(--slate-500)',
-                          border: 'none',
-                          background: 'transparent'
-                        }}
-                        title="Flag incorrect or abusive report"
-                      >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                          <line x1="4" y1="22" x2="4" y2="15" />
-                        </svg>
-                        <span>{hasUserFlagged ? 'Flagged' : 'Flag'}</span>
-                      </button>
-                    </div>
-
-                    <span style={{ fontSize: '0.6875rem', color: 'var(--slate-400)' }}>
-                      ID: {report.id.substring(0, 13)}...
-                    </span>
+                  <div className="vr-actions">
+                    <button
+                      type="button"
+                      className={`vc-btn vc-btn-secondary vr-seen ${hasUserConfirmed ? 'is-done' : ''}`}
+                      disabled={hasUserConfirmed}
+                      onClick={() => handleConfirm(report.id)}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span>{hasUserConfirmed ? 'Thanks, counted' : 'I have seen this too'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="vr-flag"
+                      disabled={hasUserFlagged}
+                      onClick={() => handleFlag(report.id)}
+                      title="Flag a wrong or abusive report"
+                    >
+                      {hasUserFlagged ? 'Flagged' : 'Flag as wrong'}
+                    </button>
                   </div>
                 </article>
               );
             })}
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="vc-pagination">
-              <button
-                type="button"
-                className="vc-btn vc-btn-secondary"
-                disabled={page <= 1}
-                onClick={() => handlePageChange(page - 1)}
-              >
+              <button type="button" className="vc-btn vc-btn-secondary" disabled={page <= 1} onClick={() => handlePageChange(page - 1)}>
                 Previous
               </button>
               <span>
                 Page {page} of {totalPages}
               </span>
-              <button
-                type="button"
-                className="vc-btn vc-btn-secondary"
-                disabled={page >= totalPages}
-                onClick={() => handlePageChange(page + 1)}
-              >
+              <button type="button" className="vc-btn vc-btn-secondary" disabled={page >= totalPages} onClick={() => handlePageChange(page + 1)}>
                 Next
               </button>
             </div>

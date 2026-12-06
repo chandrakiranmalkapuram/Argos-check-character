@@ -41,13 +41,11 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
   const isRelative = cleanInput.length === 4 && isRelativeLocationCode(cleanInput);
 
   return (
-    <div className="vc-card">
-      <div style={{ marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem', color: 'var(--navy-900)' }}>
-          Unreferenced Zone & Voice Candidate Analysis
-        </h2>
-        <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--slate-500)' }}>
-          Possible alternatives based on community reports and character-hearing patterns.
+    <div className="vr-panel">
+      <div className="vr-form-head">
+        <h2 className="vr-form-title">Code not found?</h2>
+        <p className="vr-form-lead">
+          Enter the code the headset gave you. We list the real shelves it most likely meant, best match first.
         </p>
       </div>
 
@@ -69,7 +67,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
         <input
           type="text"
           className="vc-search-input"
-          placeholder="Enter voiced or unreferenced location (e.g. 08MN, 16ZG, 81ZE, 01MM, 44ZZ)..."
+          placeholder="Code the headset gave, e.g. 28X-"
           value={inputCode}
           onChange={e => setInputCode(e.target.value.toUpperCase())}
           maxLength={10}
@@ -94,8 +92,8 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
 
       {/* Quick Example Pills */}
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--slate-500)' }}>Try Reported Pairs:</span>
-        {['08MN', '16ZG', '81ZE', '01MM', '28X-', '27GO', '26ZF', '10AK', '99ZZ'].map(ex => (
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--slate-500)' }}>Examples:</span>
+        {['28X-', '27GO', 'S2GH', 'Z37Z', '08MN'].map(ex => (
           <button
             key={ex}
             type="button"
@@ -125,7 +123,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
             </span>
             <span className="vc-suggestions-divider" aria-hidden="true">&bull;</span>
             <span className="vc-suggestions-count">
-              {candidates.length} {candidates.length === 1 ? 'candidate possibility' : 'candidate possibilities'} found
+              {candidates.length} likely {candidates.length === 1 ? 'shelf' : 'shelves'}
             </span>
             {onRequestShareCorrection && (
               <div style={{ marginLeft: 'auto' }}>
@@ -135,7 +133,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
                   style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem' }}
                   onClick={() => onRequestShareCorrection(cleanInput)}
                 >
-                  Share Correction &rarr;
+                  Found it? Report it &rarr;
                 </button>
               </div>
             )}
@@ -250,7 +248,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
       {!isRelative && cleanInput && candidates.length === 0 && (
         <div className="vc-state-box" style={{ marginTop: '1rem' }} role="status">
           <span style={{ fontSize: '0.875rem', color: 'var(--slate-600)' }}>
-            No candidate suggestions found for "{cleanInput}". Check the code format or share a new voice confusion report.
+            No likely shelves for "{cleanInput}". Check the code, or report where you found the item.
           </span>
           {onRequestShareCorrection && (
             <button
@@ -259,7 +257,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
               style={{ fontSize: '0.8125rem', marginTop: '0.5rem' }}
               onClick={() => onRequestShareCorrection(cleanInput)}
             >
-              Share Location Correction &rarr;
+              Report a mix-up &rarr;
             </button>
           )}
         </div>
@@ -269,7 +267,7 @@ export const UnreferencedZoneLookup: React.FC<UnreferencedZoneLookupProps> = ({
       {!cleanInput && (
         <div className="vc-state-box" style={{ marginTop: '1rem' }}>
           <span style={{ fontSize: '0.875rem', color: 'var(--slate-500)' }}>
-            Enter a 4-character shelf code above to view evidence-based candidate locations ranked by community reports and acoustic heuristics.
+            Type the 4-character code the headset gave you.
           </span>
         </div>
       )}

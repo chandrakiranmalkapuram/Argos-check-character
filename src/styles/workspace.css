@@ -1,9 +1,89 @@
 /* ==========================================================================
-   Calculator workspace: check character and voice confusion analysis together
-   Loaded last so it can tighten the earlier card styles.
+   Site layout (loaded last, so it refines the earlier stylesheets)
+   1. Header with the main sections: never moves when switching tabs
+   2. Calculator: fixed two-pane workspace on wide screens
+   3. Tablet and phone spacing
+   4. Voice reference page
    ========================================================================== */
 
-/* Phones: input + result stay direct members of the sticky stack */
+/* ---------- 1. Header and main sections ---------- */
+.app-header {
+  padding: 0.625rem 1.25rem;
+}
+
+.header-content {
+  max-width: 1200px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.header-brand {
+  justify-self: start;
+}
+
+.header-actions {
+  justify-self: end;
+}
+
+.app-nav {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.app-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.375rem 1.125rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--slate-300);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.app-nav-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.app-nav-btn:hover:not(.active) {
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-nav-btn.active {
+  background: var(--white);
+  color: var(--navy-900);
+}
+
+.app-nav-btn:focus-visible {
+  outline: 3px solid var(--blue-400);
+  outline-offset: 2px;
+}
+
+/* Every page uses the same width, so nothing jumps when switching sections */
+.app-container {
+  max-width: 1200px;
+  padding: 1.25rem 1.25rem 2rem;
+  gap: 1rem;
+}
+
+/* ---------- 2. Calculator ---------- */
+
+/* Phones: input, result and history are direct members of the stack */
 .calc-primary {
   display: contents;
 }
@@ -16,19 +96,14 @@
     min-width: 0;
   }
 
-  /* Input card: tighter, without the badge that repeats the active mode tab */
-  /* The container gap already separates the tabs from the calculator */
-  .app-container--workspace .app-nav-tabs {
-    margin-bottom: 0;
+  /* No badge repeating the active mode tab */
+  .input-hint-badge {
+    display: none;
   }
 
   .input-card {
     padding: 1rem 1.125rem;
     gap: 0.625rem;
-  }
-
-  .input-hint-badge {
-    display: none;
   }
 
   .location-input {
@@ -40,12 +115,11 @@
     margin: 0;
   }
 
-  /* Once a result status shows, the generic instruction above it is noise */
+  /* Once a result status shows, the generic instruction is noise */
   .input-feedback-container:has(.input-status-hint) .input-helper-text {
     display: none;
   }
 
-  /* Result card: the check character and headset readout, without filler */
   .result-card {
     padding: 1rem 1.25rem;
     gap: 0.75rem;
@@ -74,54 +148,644 @@
   .spoken-phrase {
     font-size: 1rem;
   }
+
+  /* Tablet: one readable column */
+  .app-container--workspace .calculator-sticky-stack,
+  .app-container--workspace > .reverse-results-card {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .app-container--workspace .calculator-sticky-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
 }
 
-/* Wide screens: two columns, check character on the left, analysis on the right */
+/*
+ * Wide screens: the page itself does not scroll. The left pane (input, check
+ * character, recent searches) stays put; only the analysis on the right scrolls.
+ */
 @media (min-width: 1000px) {
-  .app-container--workspace {
-    max-width: 1200px;
+  #root:has(.calculator-sticky-stack > .vc-panel) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
   }
 
-  body:has(.app-container--workspace) .header-content {
-    max-width: 1200px;
+  #root:has(.calculator-sticky-stack > .vc-panel) .app-footer {
+    display: none;
   }
 
-  .app-container--workspace .app-nav-tabs {
-    width: 100%;
-    max-width: 680px;
+  .app-container--workspace:has(.calculator-sticky-stack > .vc-panel) {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 1.25rem;
   }
 
   .app-container--workspace .calculator-sticky-stack:has(> .vc-panel) {
     display: grid;
     grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
     gap: 1.25rem;
-    align-items: start;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
   }
 
-  /* Keep the check character in view while scrolling through the analysis */
-  .app-container--workspace .calculator-sticky-stack:has(> .vc-panel) > .calc-primary {
-    position: sticky;
-    top: 5.5rem;
+  .calculator-sticky-stack:has(> .vc-panel) > .calc-primary,
+  .calculator-sticky-stack > .vc-panel {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
 
-  /* Narrow column: badge and Listen/Copy on one line */
-  .app-container--workspace .calc-primary .result-header {
+  .calculator-sticky-stack:has(> .vc-panel) > .calc-primary {
+    padding: 0 0.25rem 0.25rem 0;
+  }
+
+  .calculator-sticky-stack > .vc-panel {
+    align-self: stretch;
+  }
+
+  /* Sections keep their natural height so the pane scrolls instead of squashing them */
+  .calculator-sticky-stack > .vc-panel > *,
+  .calculator-sticky-stack > .vc-panel > .vc-panel-content > *,
+  .calculator-sticky-stack:has(> .vc-panel) > .calc-primary > * {
+    flex-shrink: 0;
+  }
+
+  /* Narrow left pane: badge and Listen/Copy on one line, dual results stacked */
+  .calc-primary .result-header {
     flex-wrap: nowrap;
     gap: 0.5rem;
   }
 
-  .app-container--workspace .calc-primary .badge-divider,
-  .app-container--workspace .calc-primary .badge-system-tag + .badge-divider + span {
+  .calc-primary .badge-divider,
+  .calc-primary .badge-system-tag + .badge-divider + span {
     display: none;
   }
 
-  .app-container--workspace .calc-primary .dual-results-grid {
+  .calc-primary .dual-results-grid {
     grid-template-columns: 1fr;
   }
 
-  /* Nothing to analyse yet (empty input, reverse lookup): keep the input a readable width */
-  .app-container--workspace .calculator-sticky-stack:not(:has(> .vc-panel)) > .calc-primary {
+  /* Legal line, since the page footer is hidden in the workspace */
+  .calc-primary .workspace-disclaimer {
+    display: block;
+  }
+}
+
+.workspace-disclaimer {
+  display: none;
+  margin: 0;
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  color: var(--slate-400);
+}
+
+/* ---------- 3. Phones ---------- */
+@media (max-width: 760px) {
+  /* Sections move to a bottom tab bar: same place on every screen, within thumb reach */
+  .header-content {
+    grid-template-columns: 1fr auto;
+  }
+
+  .app-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    padding: 0.375rem 0.75rem calc(0.375rem + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--slate-200);
+    border-radius: 0;
+    background: var(--white);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  }
+
+  .app-nav-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 52px;
+    padding: 0.25rem;
+    border-radius: var(--radius-md);
+    color: var(--slate-500);
+    font-size: 0.75rem;
+  }
+
+  .app-nav-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .app-nav-btn:hover:not(.active) {
+    background: transparent;
+    color: var(--navy-900);
+  }
+
+  .app-nav-btn.active {
+    background: var(--blue-50);
+    color: var(--blue-700, #1d4ed8);
+  }
+
+  #root {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 600px) {
+  .app-header {
+    padding: 0.5rem 0.875rem;
+  }
+
+  .app-container {
+    padding: 0.875rem 0.875rem 1.5rem;
+    gap: 0.875rem;
+  }
+
+  /* Plain flow instead of a squeezed sticky block */
+  .calculator-sticky-stack {
+    position: static;
+    margin: 0;
+    padding: 0;
+    gap: 0.875rem;
+    background: none;
+    border: 0;
+  }
+
+  .calculator-sticky-stack .history-section {
+    order: 10;
+  }
+
+  .input-card {
+    gap: 0.75rem;
+    margin-top: 0;
+    padding: 1rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .tab-btn {
+    min-height: 40px;
+    font-size: 0.8125rem;
+  }
+
+  .location-input {
+    min-height: 56px;
+    padding: 0.5rem 3.25rem 0.5rem 0.875rem;
+    font-size: 1.625rem;
+  }
+
+  .clear-input-btn {
+    right: 0.375rem;
+  }
+
+  .input-helper-text,
+  .input-status-hint {
+    font-size: 0.8125rem !important;
+    line-height: 1.25rem;
+  }
+
+  .calculator-sticky-stack .result-card {
+    gap: 0.625rem;
+    padding: 1rem 1rem 0.5rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .calculator-sticky-stack .result-header {
+    display: flex;
+  }
+
+  .calculator-sticky-stack .result-badge {
+    font-size: 0.6875rem;
+  }
+
+  .calculator-sticky-stack .badge-divider,
+  .calculator-sticky-stack .badge-system-tag + .badge-divider + span {
+    display: none;
+  }
+
+  .calculator-sticky-stack .check-char-value {
+    font-size: clamp(2.25rem, 11vw, 2.75rem);
+  }
+
+  .calculator-sticky-stack .spoken-text-container {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .calculator-sticky-stack .spoken-phrase {
+    font-size: 0.9375rem;
+  }
+
+  /* Voice confusion summary: a clear tappable card, not a squeezed strip */
+  .vc-mobile-summary {
+    position: relative;
+    min-height: 56px;
+    padding: 0.75rem 2.5rem 0.75rem 1rem;
+    border: 1px solid var(--slate-200);
+    border-radius: var(--radius-lg);
+    background: var(--white);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.875rem;
+    line-height: 1.35;
+    white-space: normal;
+  }
+
+  .vc-mobile-summary::after {
+    content: '';
+    position: absolute;
+    right: 1rem;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--slate-500);
+    border-bottom: 2px solid var(--slate-500);
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform var(--transition-fast);
+  }
+
+  .vc-panel--mobile-expanded .vc-mobile-summary::after {
+    transform: translateY(-30%) rotate(-135deg);
+  }
+
+  .vc-mobile-state {
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .vc-panel--mobile-expanded .vc-panel-content {
+    margin-top: 0.75rem;
+  }
+}
+
+/* ---------- 4. Voice reference ---------- */
+.vc-container {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  gap: 1rem;
+}
+
+.vr-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.vr-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--navy-900);
+}
+
+.vr-lead {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--slate-600);
+}
+
+.vr-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.5rem;
+}
+
+.vr-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-height: 56px;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--navy-900);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.vr-tab:hover:not(.active) {
+  border-color: var(--blue-300);
+}
+
+.vr-tab.active {
+  border-color: var(--blue-600);
+  background: var(--blue-50);
+  box-shadow: inset 0 0 0 1px var(--blue-600);
+}
+
+.vr-tab:focus-visible {
+  outline: 3px solid var(--blue-400);
+  outline-offset: 2px;
+}
+
+.vr-tab-label {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.vr-tab-hint {
+  font-size: 0.75rem;
+  color: var(--slate-500);
+}
+
+.vr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+
+.vr-panel .vc-search-bar {
+  margin: 0;
+}
+
+.vr-search-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vr-search {
+  flex: 1;
+}
+
+.vr-note {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+}
+
+.vr-note--info {
+  background: var(--emerald-50);
+  color: var(--emerald-800);
+  border: 1px solid var(--emerald-200, #a7f3d0);
+}
+
+.vr-note--demo {
+  background: var(--amber-50);
+  color: var(--amber-800);
+  border: 1px solid var(--amber-200);
+}
+
+.vr-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+.vr-state strong {
+  color: var(--navy-900);
+  font-size: 0.9375rem;
+}
+
+.vr-state--error strong {
+  color: var(--rose-700);
+}
+
+.vr-count {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--slate-500);
+}
+
+.vr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.vr-report {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--slate-50);
+}
+
+.vr-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.vr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.vr-side-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--slate-500);
+}
+
+.vr-code {
+  font-family: var(--font-mono);
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--navy-900);
+}
+
+.vr-code--link {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--slate-300);
+  text-underline-offset: 4px;
+}
+
+.vr-code--link:hover {
+  color: var(--blue-700, #1d4ed8);
+  text-decoration-color: currentColor;
+}
+
+.vr-arrow {
+  flex-shrink: 0;
+  margin-bottom: 0.25rem;
+  color: var(--slate-400);
+}
+
+.vr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--slate-600);
+}
+
+.vr-source {
+  font-weight: 700;
+  color: var(--navy-800);
+}
+
+.vr-source--confirmed {
+  color: var(--emerald-700);
+}
+
+.vr-quote {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--slate-700);
+}
+
+.vr-quote-label {
+  color: var(--slate-500);
+}
+
+.vr-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.vr-seen {
+  min-height: 36px;
+  font-size: 0.8125rem;
+}
+
+.vr-seen.is-done {
+  color: var(--emerald-700);
+  border-color: var(--emerald-300, #6ee7b7);
+}
+
+.vr-flag {
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--slate-500);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.vr-flag:disabled {
+  color: var(--rose-600);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Form and lookup headings */
+.vr-form-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.vr-form-title {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--navy-900);
+}
+
+.vr-form-lead,
+.vr-form-who {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+.vr-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-600);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.vr-form .vc-reason-desc {
+  display: none;
+}
+
+.vr-form-submit {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 600px) {
+  .vr-title {
+    font-size: 1.25rem;
+  }
+
+  .vr-lead {
+    font-size: 0.875rem;
+  }
+
+  /* Sections become a row of pills that scrolls sideways */
+  .vr-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -0.875rem;
+    padding: 0 0.875rem;
+  }
+
+  .vr-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vr-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    padding: 0.5rem 1rem;
+  }
+
+  .vr-tab-hint {
+    display: none;
+  }
+
+  .vr-panel {
+    padding: 1rem;
+  }
+
+  .vr-search-row .vc-live-pill {
+    display: none;
+  }
+
+  .vr-form-submit .vc-btn {
     width: 100%;
-    max-width: 680px;
+    justify-content: center;
+    min-height: 48px;
   }
 }
