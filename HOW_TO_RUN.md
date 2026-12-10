@@ -137,20 +137,16 @@ npm run lint
    - A clear success confirmation informs you that the report has been received and is awaiting administrator review.
    - Every public submission automatically receives `pending` status and will only appear in public search results once approved by an administrator.
    - Protected by invisible anti-spam honeypot detection and client rate limiting.
-4. **Optional Email Magic Link Sign In & "My Reports":**
-   - Click **Sign In (Magic Link)** in the top right header if you wish to link submissions to an email.
-   - Enter your email address (e.g. `picker@store.co.uk`) and click **Send Magic Link**.
-   - In offline/demo mode, sign-in completes immediately. In live Supabase mode, an email is dispatched.
-   - Click the **My Reports** tab to see your personal submissions and their moderation statuses (**Pending Review**, **Approved**, or **Rejected**) along with any moderator feedback notes.
+4. **No accounts for visitors:** everything above works without signing in, and reports do not record who sent them.
 5. **Test Duplicate Prevention:**
    - Submit the exact same heard location, actual location, and reason again.
    - The server and database layer block duplicate entries with an informative notice.
-6. **Admin Moderation Portal (Protected):**
-   - Switch to the **Admin Moderation** tab.
-   - Access is restricted: only authorized admin and moderator accounts can view the queue or change report statuses.
-   - Sign in with an authorized account (in demo mode: `admin@stockroom.test` or `moderator@stockroom.test`).
-   - Review pending submissions, add optional feedback notes, and click **Approve** or **Reject**.
-   - Once approved, the submission is immediately published to public search results.
+6. **Admin page (protected):**
+   - Open `#admin` (for example `http://localhost:5173/#admin`). Visitors see no link to it.
+   - Sign in with an admin or moderator account. In demo mode use `admin@stockroom.test` with any password.
+   - **Waiting** lists new reports. **Approve** publishes one to everyone, **Reject** keeps it hidden, and **Undo** reverses the last decision.
+   - **Flagged** lists reports that 3 people flagged as wrong. **Published** lets you take a report down.
+   - **Manage admins** lists who has access and adds new admins, who can add more in turn.
 
 ---
 

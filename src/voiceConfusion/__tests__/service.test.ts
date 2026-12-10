@@ -2,11 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   submitVoiceConfusionReport,
   searchApprovedReports,
-  fetchUserReports,
   setTestCurrentUser,
-  resetTestStore,
-  getAuthRedirectUrl,
-  DEFAULT_AUTH_REDIRECT_URL
+  resetTestStore
 } from '../service.ts';
 import type { AuthUser } from '../types.ts';
 
@@ -14,14 +11,6 @@ describe('Voice Confusion Service Layer & Authentication Requirements', () => {
   const standardUser: AuthUser = {
     id: 'user-123',
     email: 'picker.chandra@store.co.uk',
-    role: 'user',
-    isModerator: false,
-    isAdmin: false
-  };
-
-  const otherUser: AuthUser = {
-    id: 'user-456',
-    email: 'other.colleague@store.co.uk',
     role: 'user',
     isModerator: false,
     isAdmin: false
@@ -109,19 +98,14 @@ describe('Voice Confusion Service Layer & Authentication Requirements', () => {
       expect(res2.is_duplicate).toBe(true);
     });
 
-    it('returns empty array when unauthenticated user queries user reports', async () => {
-      setTestCurrentUser(null);
-      const reports = await fetchUserReports();
-      expect(reports).toEqual([]);
-    });
   });
 
-  describe('Authenticated Submissions & User Ownership', () => {
+  describe('Submissions While Signed In', () => {
     beforeEach(() => {
       setTestCurrentUser(standardUser);
     });
 
-    it('creates a new report with status = pending and assigns user_id ownership', async () => {
+    it('holds a report from a signed-in person too, without recording who sent it', async () => {
       const response = await submitVoiceConfusionReport({
         heard_location: '20BK',
         actual_location: '20KB',
@@ -132,44 +116,10 @@ describe('Voice Confusion Service Layer & Authentication Requirements', () => {
       expect(response.success).toBe(true);
       expect(response.report).toBeDefined();
       expect(response.report?.status).toBe('pending');
-      expect(response.report?.user_id).toBe(standardUser.id);
+      expect(response.report?.user_id).toBeNull();
       expect(response.report?.heard_location).toBe('20BK');
       expect(response.report?.actual_location).toBe('20KB');
       expect(response.message).toContain('pending admin review');
-    });
-
-    it('allows a signed-in user to see their own submitted reports and moderation statuses', async () => {
-      await submitVoiceConfusionReport({
-        heard_location: '40BK',
-        actual_location: '40KB',
-        reason: 'similar_check_character',
-        details: 'My test submission'
-      });
-
-      const myReports = await fetchUserReports();
-      expect(myReports.length).toBeGreaterThan(0);
-      const found = myReports.find(r => r.heard_location === '40BK');
-      expect(found).toBeDefined();
-      expect(found?.user_id).toBe(standardUser.id);
-      expect(found?.status).toBe('pending');
-    });
-
-    it('does NOT expose a user pending report to other non-moderator users', async () => {
-      // 1. standardUser submits a report
-      await submitVoiceConfusionReport({
-        heard_location: '77ZZ',
-        actual_location: '77ZA',
-        reason: 'other',
-        details: 'Private pending note'
-      });
-
-      // 2. Switch to otherUser
-      setTestCurrentUser(otherUser);
-      const otherUserReports = await fetchUserReports();
-
-      // otherUser must NOT see standardUser's report in their list
-      const leaked = otherUserReports.find(r => r.heard_location === '77ZZ');
-      expect(leaked).toBeUndefined();
     });
 
     it('detects duplicate submissions with same normalised heard, actual and reason', async () => {
@@ -271,82 +221,6 @@ describe('Voice Confusion Service Layer & Authentication Requirements', () => {
       // Must be empty because it is not yet approved
       expect(searchResult.reports).toEqual([]);
       expect(searchResult.totalCount).toBe(0);
-    });
-  });
-
-  describe('Authentication Redirect URL Safety & Portability', () => {
-    it('uses the explicit safe target URL under https://chandrakiran.dev/checkcharacter/ when no redirect is provided', () => {
-      const originalWindow = globalThis.window;
-      // Mock window without specific pages.dev or localhost origin
-      (globalThis as any).window = {
-        location: {
-          origin: 'https://chandrakiran.dev',
-          hostname: 'chandrakiran.dev',
-          href: 'https://chandrakiran.dev/checkcharacter/?utm_source=test#access_token=123'
-        }
-      };
-
-      const redirect = getAuthRedirectUrl();
-      expect(redirect).toBe('https://chandrakiran.dev/checkcharacter/');
-      expect(redirect).toBe(DEFAULT_AUTH_REDIRECT_URL);
-      // Ensure window.location.href was not used
-      expect(redirect).not.toContain('utm_source');
-      expect(redirect).not.toContain('access_token');
-
-      globalThis.window = originalWindow;
-    });
-
-    it('preserves existing return behavior for Cloudflare Pages deployment', () => {
-      const originalWindow = globalThis.window;
-      (globalThis as any).window = {
-        location: {
-          origin: 'https://argos-check-character.pages.dev',
-          hostname: 'argos-check-character.pages.dev',
-          href: 'https://argos-check-character.pages.dev/'
-        }
-      };
-
-      const redirect = getAuthRedirectUrl();
-      expect(redirect).toBe('https://argos-check-character.pages.dev');
-
-      globalThis.window = originalWindow;
-    });
-
-    it('preserves existing return behavior for Cloudflare Workers deployment', () => {
-      const originalWindow = globalThis.window;
-      (globalThis as any).window = {
-        location: {
-          origin: 'https://argos-check-character.chandrakiranmalkapuram2000.workers.dev',
-          hostname: 'argos-check-character.chandrakiranmalkapuram2000.workers.dev',
-          href: 'https://argos-check-character.chandrakiranmalkapuram2000.workers.dev/'
-        }
-      };
-
-      const redirect = getAuthRedirectUrl();
-      expect(redirect).toBe('https://argos-check-character.chandrakiranmalkapuram2000.workers.dev');
-
-      globalThis.window = originalWindow;
-    });
-
-    it('preserves local development return behavior on localhost', () => {
-      const originalWindow = globalThis.window;
-      (globalThis as any).window = {
-        location: {
-          origin: 'http://localhost:5173',
-          hostname: 'localhost',
-          href: 'http://localhost:5173/checkcharacter/'
-        }
-      };
-
-      const redirect = getAuthRedirectUrl();
-      expect(redirect).toBe('http://localhost:5173');
-
-      globalThis.window = originalWindow;
-    });
-
-    it('respects explicitly provided redirect URLs', () => {
-      const customUrl = 'https://chandrakiran.dev/checkcharacter/#my-reports';
-      expect(getAuthRedirectUrl(customUrl)).toBe(customUrl);
     });
   });
 });

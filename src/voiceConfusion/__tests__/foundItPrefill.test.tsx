@@ -9,7 +9,7 @@ describe('"Found it?" prefill and Voice Reference relative search', () => {
   afterEach(() => cleanup());
 
   it('prefills the voiced location in the report form', () => {
-    render(<ReportSubmissionForm currentUser={null} initialVoicedLocation="28x-" />);
+    render(<ReportSubmissionForm initialVoicedLocation="28x-" />);
     expect(screen.getByDisplayValue('28X-')).toBeTruthy();
   });
 

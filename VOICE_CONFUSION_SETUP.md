@@ -9,7 +9,7 @@ This document provides complete instructions for configuring **Supabase PostgreS
 - **Server-Authorised Roles:** User roles (`admin`, `moderator`, `user`) are stored in the protected `public.user_roles` PostgreSQL table. The browser client is **never trusted** for role claims.
 - **Self-Elevation Prevention:** Row Level Security on `user_roles` strictly forbids `INSERT`, `UPDATE`, or `DELETE` operations from the client. Users cannot assign or elevate their own roles.
 - **Public Report Submissions (No Login Required):** Any public visitor can submit a voice confusion location mismatch report without creating an account or logging in.
-- **Immediate Community Sharing via RPC:** Migration 4 provides the `submit_voice_confusion_reference` RPC, allowing newly submitted reports to be immediately visible as unverified community observations, while moderator approval can verify or promote them.
+- **Admin Approval:** Every new report is stored as `pending` by a database trigger (migration `20261210000000_require_admin_approval.sql`) and is hidden from visitors until an admin or moderator approves it at `#admin`.
 - **Granular Public Visibility Restrictions:** Public visitors can **only query records where `status IN ('community_submitted', 'confirmed', 'approved')`**. Pending and rejected submissions cannot be queried, discovered, or inspected by anonymous visitors. Reports that receive 3 or more community flags are automatically demoted to `status = 'flagged'` and immediately hidden from public view.
 - **Public Action Restrictions:** Direct table `INSERT`, `UPDATE`, and `DELETE` queries from anonymous clients are blocked by RLS. All public interactions occur through security-definer PostgreSQL functions (`submit_voice_confusion_reference`, `confirm_voice_confusion_observation`, `flag_voice_confusion_observation`) with explicit `SET search_path = public, pg_temp`.
 - **Anti-Spam & Rate Limiting:** Submissions are protected by client-side honeypot field detection, minimum client identifier length checks (>= 8 characters), and database-level `client_hash` rate-limiting (max 5 submissions per 10 minutes, max 10 confirmations per 10 minutes, max 5 flags per 10 minutes).
@@ -97,6 +97,13 @@ File: [`supabase/migrations/20261019000000_voice_confusion_reference.sql`](supab
   6. `S1PG` &rarr; `01PG` (UUID: `5eed0000-0000-4000-8000-000000000006`)
   7. `10AK` &rarr; `10KA` (UUID: `5eed0000-0000-4000-8000-000000000007`)
 
+### Later migrations
+Run these in order after Migration 4:
+- [`20261129000000_auto_approve_submissions.sql`](supabase/migrations/20261129000000_auto_approve_submissions.sql): published every report instantly and removed direct table inserts. Its trigger is replaced by the approval migration below.
+- [`20261205000000_realtime_voice_confusion_reports.sql`](supabase/migrations/20261205000000_realtime_voice_confusion_reports.sql): live updates.
+- [`20261210000000_require_admin_approval.sql`](supabase/migrations/20261210000000_require_admin_approval.sql): holds new reports for admin approval. **Create an admin first (section 5)**, otherwise nobody can approve anything.
+- [`20261210000001_admins_can_add_admins.sql`](supabase/migrations/20261210000001_admins_can_add_admins.sql): lets admins add other admins from the admin page. Needs the `add-admin` function ([`supabase/functions/add-admin`](supabase/functions/add-admin/index.ts)), deployed with JWT verification on.
+
 ---
 
 ## 4. Manual Supabase Dashboard Configuration Steps
@@ -114,20 +121,25 @@ File: [`supabase/migrations/20261019000000_voice_confusion_reference.sql`](supab
    ```
 4. Save changes.
 
-### Step 2: Enable Email Provider & Magic Links
-1. Go to **Authentication -> Providers -> Email**.
-2. Ensure **Enable Email provider** is turned **ON**.
-3. Ensure **Confirm email** is enabled (or disabled if using direct token magic links in dev).
-4. Save changes.
+### Step 2: Enable the Email Provider
+Go to **Authentication -> Providers -> Email** and make sure it is **ON**. It is what lets admins sign in with an email and password; no emails are sent.
 
 ---
 
 ## 5. Provisioning Administrators and Moderators
 
-Administrator and moderator privileges **cannot** be granted by users through the browser. They must be provisioned via the Supabase Dashboard SQL Editor:
+Visitors never sign in. Only admins do, at `#admin`.
 
-### Step 1: Have the user register via Magic Link
-The user signs in once via the app using their email address (e.g. `chandra.lead@store.co.uk`) so their record is created in `auth.users`.
+**Every admin after the first** is added on the admin page under **Manage admins**. The page shows a starting password once; the new admin replaces it when they first sign in. Accounts that already exist are refused, never promoted.
+
+**The first admin** has to be set up by hand, as below.
+
+### Step 1: Create the account
+In the Supabase Dashboard go to **Authentication -> Users -> Add user -> Create new user**. Enter the email and a strong password, and tick **Auto Confirm User**.
+
+The admin signs in at `#admin` on the site (for example `https://chandrakiran.dev/checkcharacter/#admin`) with that email and password.
+
+Also turn off **Authentication -> Sign In / Providers -> Allow new users to sign up**. Nobody needs to register, and admins can still add admins.
 
 ### Step 2: Assign the Role in PostgreSQL
 Open the **SQL Editor** in your Supabase Dashboard and run:
@@ -137,14 +149,14 @@ Open the **SQL Editor** in your Supabase Dashboard and run:
 INSERT INTO public.user_roles (user_id, role)
 SELECT id, 'admin'
 FROM auth.users
-WHERE email = 'chandra.lead@store.co.uk'
+WHERE email = 'admin@example.com'
 ON CONFLICT (user_id, role) DO NOTHING;
 
 -- OR grant Moderator role
 INSERT INTO public.user_roles (user_id, role)
 SELECT id, 'moderator'
 FROM auth.users
-WHERE email = 'chandra.lead@store.co.uk'
+WHERE email = 'admin@example.com'
 ON CONFLICT (user_id, role) DO NOTHING;
 ```
 
@@ -186,7 +198,9 @@ Follow these steps to verify your production deployment:
 3. **Verify Public Submission:**
    - In **Submit a Report**, enter a new unseeded location pair (e.g. `98ZZ` &rarr; `89ZZ`).
    - Click **Preview Report** &rarr; **Confirm and Submit Report**.
-   - Confirm success message: `"Location correction shared successfully! Newly submitted reports are immediately visible to all visitors as unverified community reports."`
+   - Confirm the message: `"Report sent. It will be visible to everyone once an admin approves it."`
+   - Search for `98ZZ` while signed out and confirm it is **not** listed.
+   - Sign in at `#admin`, approve it under **Waiting**, and confirm it is now listed.
 4. **Verify Duplicate Corroboration:**
    - Submit the same pair (`98ZZ` &rarr; `89ZZ`) from the same browser.
    - Confirm notice: `"Existing observation found. You have already confirmed this location correction in this session."`

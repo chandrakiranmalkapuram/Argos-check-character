@@ -99,7 +99,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
               <line x1="12" y1="8" x2="12.01" y2="8" />
             </svg>
             <span>
-              <strong>Community Policy:</strong> Contributions record reported observations to aid other workers in finding physical stock. Newly submitted reports are published straight away and used in suggestions for everyone. Reports flagged by 3 different people are hidden automatically.
+              <strong>Community Policy:</strong> Contributions record reported observations to aid other workers in finding physical stock. An admin checks each new report before it is published and used in suggestions. Reports flagged by 3 different people are hidden automatically.
             </span>
           </div>
         </div>

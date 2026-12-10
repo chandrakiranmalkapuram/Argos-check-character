@@ -1,24 +1,20 @@
 import React, { useState } from 'react';
-import type { VoiceConfusionReason, AuthUser } from '../types.ts';
+import type { VoiceConfusionReason } from '../types.ts';
 import { VOICE_CONFUSION_REASONS } from '../types.ts';
 import { validateReportSubmission } from '../validation.ts';
 import { normaliseLocationCode, detectAmbiguousCharacters } from '../normalizer.ts';
-import { submitLocationCorrection, isPersistenceConfigured } from '../service.ts';
+import { submitLocationCorrection, isPersistenceConfigured, REPORT_AWAITING_REVIEW_MESSAGE } from '../service.ts';
 import { ReportPreviewModal } from './ReportPreviewModal.tsx';
 
 interface ReportSubmissionFormProps {
-  currentUser: AuthUser | null;
-  onOpenAuth?: () => void;
-  /** Called with the reported codes once the report is saved. */
-  onSuccessSubmission?: (voicedLocation: string, foundLocation: string) => void;
+  /** Called with the reported codes and the outcome message once the report is saved. */
+  onSuccessSubmission?: (voicedLocation: string, foundLocation: string, message: string) => void;
   /** Prefills "voiced location" (e.g. 28X- from the calculator's "Found it?" link). */
   initialVoicedLocation?: string;
   initialFoundLocation?: string;
 }
 
 export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
-  currentUser,
-  onOpenAuth,
   onSuccessSubmission,
   initialVoicedLocation = '',
   initialFoundLocation = ''
@@ -110,7 +106,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
         response.message ||
         (response.is_duplicate
           ? 'Observation corroborated! Your report has confirmed this existing location mismatch (+1 confirmation).'
-          : 'Location correction shared successfully! Newly submitted reports are immediately recorded in the community database and visible to all visitors.');
+          : REPORT_AWAITING_REVIEW_MESSAGE);
       setSuccessMessage(successText);
 
       const savedVoiced = normaliseLocationCode(voicedLocation);
@@ -125,7 +121,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
       setErrors({});
 
       if (onSuccessSubmission) {
-        onSuccessSubmission(savedVoiced, savedFound);
+        onSuccessSubmission(savedVoiced, savedFound, successText);
       }
     } catch (err: any) {
       setServerError(err?.message || 'An unexpected network error occurred.');
@@ -140,21 +136,8 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
       <div className="vr-form-head">
         <h2 className="vr-form-title">Report a mix-up</h2>
         <p className="vr-form-lead">
-          The headset took the wrong code? Enter both codes. Your report is shared straight away, and anyone who searches either code will see it.
+          The headset took the wrong code? Enter both codes. An admin checks your report, then anyone who searches either code will see it.
         </p>
-        {currentUser ? (
-          <p className="vr-form-who">Signed in as <strong>{currentUser.email}</strong></p>
-        ) : (
-          onOpenAuth && (
-            <p className="vr-form-who">
-              No sign-in needed.{' '}
-              <button type="button" className="vr-link" onClick={onOpenAuth}>
-                Sign in
-              </button>{' '}
-              to keep a list of your reports.
-            </p>
-          )
-        )}
       </div>
 
       {/* Database Persistence Offline Notice */}
@@ -207,7 +190,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
           </svg>
           <div style={{ flex: 1 }}>
             <h4 style={{ margin: '0 0 0.25rem 0', color: 'var(--emerald-800)', fontSize: '0.9375rem' }}>
-              {isDuplicateWarning ? 'Observation Corroborated (+1 Confirmation)' : 'Correction Shared with Community'}
+              {isDuplicateWarning ? 'Already reported' : 'Report sent'}
             </h4>
             <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--emerald-900)', lineHeight: 1.4 }}>
               {successMessage}

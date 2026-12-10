@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { App } from '../../App.tsx';
+import {
+  fetchModerationQueue,
+  fetchReviewCounts,
+  flagReport,
+  resetTestStore,
+  searchCommunityReports,
+  setTestCurrentUser,
+  signInWithPassword,
+  signOutUser,
+  submitLocationCorrection,
+  updateReportStatus
+} from '../../voiceConfusion/service.ts';
+
+const isPublic = async (code: string) => (await searchCommunityReports({ query: code })).totalCount > 0;
+
+async function signIn(email: string) {
+  fireEvent.change(await screen.findByLabelText('Email', {}, { timeout: 5000 }), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'any password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+describe('admin page', () => {
+  beforeEach(async () => {
+    resetTestStore();
+    window.localStorage.clear();
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    await submitLocationCorrection({ voiced_location: '61AB', found_location: '61BA', details: 'Noisy aisle' }, 'client-hash-1');
+    window.location.hash = '#admin';
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.location.hash = '';
+    vi.restoreAllMocks();
+  });
+
+  it('asks for a sign-in and shows no reports before it', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Admin sign in' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByText('61AB')).toBeNull();
+  });
+
+  it('turns away an account without admin access', async () => {
+    render(<App />);
+    await signIn('picker@store.test');
+    expect(await screen.findByRole('heading', { name: /can’t review reports/ })).toBeTruthy();
+    expect(screen.queryByText('61AB')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Admin,/ })).toBeNull();
+  });
+
+  it('publishes a waiting report on approve, and takes it back on undo', async () => {
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    const approve = await screen.findByRole('button', { name: 'Approve 61AB to 61BA' });
+    expect(await screen.findByRole('link', { name: 'Admin, 1 waiting' })).toBeTruthy();
+    expect(await isPublic('61AB')).toBe(false);
+
+    fireEvent.click(approve);
+    expect(await screen.findByText('61AB → 61BA is published.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve 61AB to 61BA' })).toBeNull();
+    expect(await isPublic('61AB')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Approve 61AB to 61BA' })).toBeTruthy();
+    expect(await isPublic('61AB')).toBe(false);
+  });
+
+  it('rejects a report and lists it under Rejected', async () => {
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject 61AB to 61BA' }));
+    await screen.findByText('61AB → 61BA was rejected.');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Rejected/ }));
+    expect(await screen.findByRole('button', { name: 'Approve 61AB to 61BA' })).toBeTruthy();
+    expect(await isPublic('61AB')).toBe(false);
+  });
+
+  it('lets an admin add another admin, who can then add more', async () => {
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage admins' }));
+    fireEvent.change(await screen.findByLabelText('Their email'), { target: { value: 'Second@Store.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add admin' }));
+    expect(await screen.findByText('demo-any-password')).toBeTruthy();
+    expect(await screen.findByText('Added by admin@stockroom.test')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    await signIn('second@store.test');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage admins' }));
+    fireEvent.change(await screen.findByLabelText('Their email'), { target: { value: 'third@store.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add admin' }));
+    expect(await screen.findByText('Added by second@store.test')).toBeTruthy();
+  });
+
+  it('does not offer admin management to a moderator', async () => {
+    render(<App />);
+    await signIn('moderator@stockroom.test');
+    expect(await screen.findByRole('heading', { name: 'Review reports' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
+  });
+
+  it('makes a new admin replace the starting password before anything else', async () => {
+    setTestCurrentUser({
+      id: 'new', email: 'new@store.test', role: 'admin', isModerator: true, isAdmin: true, mustChangePassword: true
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Choose your own password' }, { timeout: 5000 })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('at least 10');
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'long enough now' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }));
+    expect(await screen.findByRole('heading', { name: 'Review reports' })).toBeTruthy();
+  });
+
+  it('asks visitors to sign in nowhere else', async () => {
+    window.location.hash = '';
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /Voice reference/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Report a mix-up/ }));
+    expect(screen.queryByRole('button', { name: /sign in/i })).toBeNull();
+  });
+
+  it('leaves the admin page from the main navigation', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Admin sign in' }, { timeout: 5000 });
+    const nav = screen.getByRole('tablist', { name: 'Main sections' });
+    fireEvent.click(within(nav).getByRole('tab', { name: /Calculator/ }));
+    expect(screen.getByTestId('location-query-input')).toBeTruthy();
+    expect(window.location.hash).toBe('');
+  });
+});
+
+describe('review service', () => {
+  beforeEach(() => resetTestStore());
+
+  it('keeps counts and queues for moderators only', async () => {
+    await expect(fetchReviewCounts()).rejects.toThrow(/Unauthorized/);
+    await signInWithPassword('picker@store.test', 'x');
+    await expect(fetchReviewCounts()).rejects.toThrow(/Unauthorized/);
+    await signInWithPassword('moderator@stockroom.test', 'x');
+    expect((await fetchReviewCounts()).waiting).toBe(0);
+    await signOutUser();
+    await expect(fetchModerationQueue()).rejects.toThrow(/Unauthorized/);
+  });
+
+  it('clears old flags when a flagged report is approved again', async () => {
+    const { report } = await submitLocationCorrection({ voiced_location: '62AB', found_location: '62BA' }, 'client-hash-1');
+    for (const c of ['flagger-1', 'flagger-2', 'flagger-3']) await flagReport(report!.id, 'wrong', c);
+    await signInWithPassword('admin@stockroom.test', 'x');
+    expect((await fetchReviewCounts()).flagged).toBe(1);
+
+    await updateReportStatus(report!.id, 'approved', undefined, 0);
+    await flagReport(report!.id, 'wrong', 'flagger-4');
+    expect(await isPublic('62AB')).toBe(true); // one new flag is not enough to hide it
+  });
+});

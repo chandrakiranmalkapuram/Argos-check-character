@@ -55,12 +55,26 @@ export interface AuthUser {
   role: UserRole;
   isModerator: boolean;
   isAdmin: boolean;
+  /** Still using the starting password another admin gave them. */
+  mustChangePassword?: boolean;
 }
 
-export interface MagicLinkResponse {
+export interface ActionResponse {
   success: boolean;
-  message?: string;
   error?: string;
+}
+
+export interface AdminAccount {
+  email: string;
+  added_at: string | null;
+  /** Email of the admin who added them; null for the first admin. */
+  added_by: string | null;
+}
+
+export interface AddAdminResponse extends ActionResponse {
+  email?: string;
+  /** Starting password, returned once and never stored in readable form. */
+  password?: string;
 }
 
 export interface LocationCorrectionPayload {
@@ -88,6 +102,8 @@ export interface SubmissionResponse {
   is_duplicate?: boolean;
   is_corroboration?: boolean;
   is_new_confirmation?: boolean;
+  /** Whether visitors can see the report now. New reports wait for an admin first. */
+  is_public?: boolean;
   error?: string;
   report?: VoiceConfusionReport;
   message?: string;

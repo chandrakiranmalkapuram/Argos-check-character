@@ -6,12 +6,15 @@ import type { AuthUser } from '../voiceConfusion/types.ts';
 export type AppTab = 'calculator' | 'voice-confusion';
 
 interface HeaderProps {
-  activeTab: AppTab;
+  /** Null on the admin page, where neither section is open. */
+  activeTab: AppTab | null;
   onTabChange: (tab: AppTab) => void;
   onOpenInfo: () => void;
   currentUser?: AuthUser | null;
-  onOpenAuth?: () => void;
   onSignOut?: () => void;
+  isAdminPage?: boolean;
+  /** Reports waiting for approval, shown on the Admin link. */
+  waitingCount?: number;
 }
 
 const TABS: { id: AppTab; label: string; icon: React.ReactNode }[] = [
@@ -51,8 +54,9 @@ export const Header: React.FC<HeaderProps> = ({
   onTabChange,
   onOpenInfo,
   currentUser,
-  onOpenAuth,
-  onSignOut
+  onSignOut,
+  isAdminPage = false,
+  waitingCount = 0
 }) => {
   return (
     <header className="app-header">
@@ -83,7 +87,18 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         <div className="header-actions">
-          {currentUser ? (
+          {currentUser?.isModerator && (
+            <a
+              href="#admin"
+              className={`header-admin-link ${isAdminPage ? 'active' : ''}`}
+              aria-current={isAdminPage ? 'page' : undefined}
+              aria-label={waitingCount > 0 ? `Admin, ${waitingCount} waiting` : 'Admin'}
+            >
+              Admin
+              {waitingCount > 0 && <span className="header-admin-count">{waitingCount > 99 ? '99+' : waitingCount}</span>}
+            </a>
+          )}
+          {currentUser && (
             <div className="header-user">
               <span className="header-user-email" title={currentUser.email}>
                 {currentUser.email}
@@ -104,21 +119,6 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
             </div>
-          ) : (
-            onOpenAuth && (
-              <button
-                type="button"
-                className="header-icon-btn"
-                onClick={onOpenAuth}
-                title="Sign In with Email Magic Link"
-                aria-label="Sign In"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              </button>
-            )
           )}
 
           <button
