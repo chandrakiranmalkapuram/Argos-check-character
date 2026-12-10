@@ -1,0 +1,126 @@
+/*
+ * Christmas: evergreen, berry and brass on frost. Lights hang from the header
+ * and snow settles on the check character.
+ *
+ * Risk and status colours (amber, rose, emerald badges) are left alone because
+ * pickers read meaning from them.
+ */
+html[data-season='christmas'] {
+  /* Evergreen in place of navy */
+  --navy-950: #08211a;
+  --navy-900: #0e3328;
+  --navy-850: #123d30;
+  --navy-800: #17493a;
+  --navy-700: #236350;
+  --navy-600: #317b65;
+
+  /* Links, focus rings and selected items */
+  --blue-900: #0d3d30;
+  --blue-800: #114b3b;
+  --blue-700: #165c48;
+  --blue-600: #1b6e56;
+  --blue-500: #26896c;
+  --blue-100: #d5e9e2;
+  --blue-50: #ecf6f2;
+
+  /* Frost */
+  --slate-50: #f1f6f7;
+
+  --brass: #f2ca7e;
+  --lights-height: 34px;
+}
+
+/* On dark surfaces the light blues become brass */
+html[data-season='christmas'] :is(.app-header, .result-card) {
+  --blue-400: var(--brass);
+  --blue-300: var(--brass);
+  --blue-200: #f8e3b8;
+}
+
+/* ---------- Lights ---------- */
+html[data-season='christmas'] .app-header {
+  box-shadow: none;
+}
+
+html[data-season='christmas'] .app-header::before,
+html[data-season='christmas'] .app-header::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--lights-height);
+  background: url('./lights-off.svg') repeat-x center top / auto 100%;
+  pointer-events: none;
+}
+
+/* Switched on once, left to right, when the page opens */
+html[data-season='christmas'] .app-header::after {
+  background-image: url('./lights-on.svg');
+  animation: lights-on 1.4s 0.3s cubic-bezier(0.4, 0, 0.6, 1) backwards;
+}
+
+@keyframes lights-on {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Room for the lights, so they never cover anything */
+html[data-season='christmas'] .app-container {
+  padding-top: calc(var(--lights-height) + 0.375rem);
+}
+
+/* ---------- Check character ---------- */
+html[data-season='christmas'] .result-card {
+  padding-top: 1.75rem;
+  border-width: 0; /* or a line of card shows above the snow */
+}
+
+html[data-season='christmas'] .result-card.store-card {
+  background: linear-gradient(160deg, #8a1a2e 0%, #5a0f1e 100%);
+  box-shadow: 0 10px 25px -8px rgba(90, 15, 30, 0.4);
+}
+
+html[data-season='christmas'] .result-card.rfc-card {
+  background: linear-gradient(160deg, #14503e 0%, #0b3026 100%);
+  box-shadow: 0 10px 25px -8px rgba(11, 48, 38, 0.4);
+}
+
+html[data-season='christmas'] .result-card::after {
+  top: 0;
+  right: 0;
+  left: 0;
+  width: auto;
+  height: 20px;
+  background: url('./snow.svg') repeat-x left top / 420px 20px;
+}
+
+html[data-season='christmas'] .result-card .check-char-title {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+@media (max-width: 600px) {
+  html[data-season='christmas'] {
+    --lights-height: 24px;
+  }
+
+  /* The phone header scrolls away (position: static); the lights hang from it */
+  html[data-season='christmas'] .app-header {
+    position: relative;
+  }
+
+  html[data-season='christmas'] .calculator-sticky-stack .result-card {
+    padding-top: 1.5rem;
+  }
+}
+
+/* Typing on a phone: the header is hidden, so give its room back to the input */
+@media (max-width: 760px) {
+  html[data-season='christmas'].is-typing .app-container {
+    padding-top: 0.5rem;
+  }
+}
