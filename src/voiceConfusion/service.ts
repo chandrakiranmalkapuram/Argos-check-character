@@ -278,7 +278,12 @@ export async function listAdmins(): Promise<AdminAccount[]> {
   if (!localAuthUser?.isAdmin) throw new Error('Unauthorized: only admins can see who has access.');
   return [...protectedServerRolesMap]
     .filter(([, role]) => role === 'admin')
-    .map(([email]) => ({ email, added_at: null, added_by: localAdminAddedBy.get(email) ?? null }));
+    .map(([email]) => ({
+      email,
+      added_at: null,
+      added_by: localAdminAddedBy.get(email) ?? null,
+      is_owner: demoRoles.has(email)
+    }));
 }
 
 /**
@@ -311,6 +316,27 @@ export async function addAdmin(email: string): Promise<AddAdminResponse> {
   protectedServerRolesMap.set(cleanEmail, 'admin');
   localAdminAddedBy.set(cleanEmail, localAuthUser.email);
   return { success: true, email: cleanEmail, password: 'demo-any-password' };
+}
+
+/** Takes away someone's admin access and deletes their account. The database allows this to the owner only. */
+export async function removeAdmin(email: string): Promise<ActionResponse> {
+  if (isSupabaseConfigured && supabase) {
+    const fallback = 'The admin was not removed. Check your connection and try again.';
+    try {
+      const { error } = await supabase.rpc('remove_admin', { p_email: email });
+      return error ? { success: false, error: error.message || fallback } : { success: true };
+    } catch {
+      return { success: false, error: fallback };
+    }
+  }
+
+  if (!localAuthUser?.isAdmin || !demoRoles.has(localAuthUser.email)) {
+    return { success: false, error: 'Only the owner can remove admins.' };
+  }
+  if (demoRoles.has(email)) return { success: false, error: "The owner can't be removed." };
+  protectedServerRolesMap.delete(email);
+  localAdminAddedBy.delete(email);
+  return { success: true };
 }
 
 /**

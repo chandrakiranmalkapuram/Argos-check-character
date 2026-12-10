@@ -1,15 +1,87 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { addAdmin, listAdmins } from '../voiceConfusion/service.ts';
+import { addAdmin, listAdmins, removeAdmin } from '../voiceConfusion/service.ts';
 import type { AdminAccount } from '../voiceConfusion/types.ts';
 import { ChangePasswordForm } from './ChangePasswordForm.tsx';
 
 const formatDay = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
+const isSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 function describe(admin: AdminAccount): string {
+  if (admin.is_owner) return 'Owner. Can remove other admins.';
   const day = admin.added_at ? ` on ${formatDay(admin.added_at)}` : '';
   return admin.added_by ? `Added by ${admin.added_by}${day}` : day ? `Added${day}` : '';
 }
+
+/** One person with access. The owner also gets a way to remove them, confirmed in place. */
+const AdminRow: React.FC<{
+  admin: AdminAccount;
+  isYou: boolean;
+  canRemove: boolean;
+  onRemoved: (email: string) => void;
+}> = ({ admin, isYou, canRemove, onRemoved }) => {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleRemove = async () => {
+    setError(null);
+    setIsRemoving(true);
+    const res = await removeAdmin(admin.email);
+    setIsRemoving(false);
+    if (res.success) onRemoved(admin.email);
+    else setError(res.error || 'The admin was not removed. Try again.');
+  };
+
+  return (
+    <li>
+      <div className="admins-person">
+        <span className="admins-email">
+          {admin.email}
+          {isYou && ' (you)'}
+        </span>
+        <span className="admins-origin">{describe(admin)}</span>
+      </div>
+      {canRemove && !isConfirming && (
+        <button
+          type="button"
+          className="vc-btn vc-btn-secondary"
+          aria-label={`Remove ${admin.email}`}
+          onClick={() => setIsConfirming(true)}
+        >
+          Remove
+        </button>
+      )}
+      {canRemove && isConfirming && (
+        <div className="admins-confirm" role="group" aria-label={`Remove ${admin.email}?`}>
+          <p>
+            They lose access straight away and their account is deleted. Reports they reviewed stay as they are. You can
+            add them again later.
+          </p>
+          {error && <p className="admin-message admin-message--error" role="alert">{error}</p>}
+          <div className="admins-confirm-actions">
+            <button type="button" className="vc-btn vc-btn-danger" disabled={isRemoving} onClick={handleRemove}>
+              {isRemoving ? 'Removing…' : 'Remove admin'}
+            </button>
+            <button
+              type="button"
+              className="vc-btn vc-btn-secondary"
+              autoFocus
+              disabled={isRemoving}
+              onClick={() => {
+                setIsConfirming(false);
+                setError(null);
+              }}
+            >
+              Keep
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+};
 
 /** Who has admin access, adding someone new, and the signed-in admin's own password. */
 export const AdminsPanel: React.FC<{ currentEmail: string }> = ({ currentEmail }) => {
@@ -20,6 +92,8 @@ export const AdminsPanel: React.FC<{ currentEmail: string }> = ({ currentEmail }
   const [addError, setAddError] = useState<string | null>(null);
   const [added, setAdded] = useState<{ email: string; password: string } | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [removedEmail, setRemovedEmail] = useState<string | null>(null);
+  const isOwner = admins?.some(admin => admin.is_owner && isSame(admin.email, currentEmail)) ?? false;
 
   const load = useCallback(
     () =>
@@ -47,8 +121,17 @@ export const AdminsPanel: React.FC<{ currentEmail: string }> = ({ currentEmail }
       return;
     }
     setAdded({ email: res.email, password: res.password });
+    setRemovedEmail(null);
     setCopyState('idle');
     setEmail('');
+    void load();
+  };
+
+  const handleRemoved = (email: string) => {
+    setAdmins(list => list?.filter(admin => admin.email !== email) ?? null);
+    setRemovedEmail(email);
+    // Their starting password no longer works, so stop showing it
+    setAdded(current => (current && isSame(current.email, email) ? null : current));
     void load();
   };
 
@@ -67,6 +150,7 @@ export const AdminsPanel: React.FC<{ currentEmail: string }> = ({ currentEmail }
     <div className="admins">
       <section aria-labelledby="admins-list-title">
         <h2 id="admins-list-title" className="admin-subtitle">Who has access</h2>
+        <p className="admins-removed" role="status">{removedEmail && `${removedEmail} is no longer an admin.`}</p>
         {loadError ? (
           <div className="review-empty" role="alert">
             <p>{loadError}</p>
@@ -77,13 +161,13 @@ export const AdminsPanel: React.FC<{ currentEmail: string }> = ({ currentEmail }
         ) : (
           <ul className="admins-list">
             {admins.map(admin => (
-              <li key={admin.email}>
-                <span className="admins-email">
-                  {admin.email}
-                  {admin.email.toLowerCase() === currentEmail.toLowerCase() && ' (you)'}
-                </span>
-                <span className="admins-origin">{describe(admin)}</span>
-              </li>
+              <AdminRow
+                key={admin.email}
+                admin={admin}
+                isYou={isSame(admin.email, currentEmail)}
+                canRemove={isOwner && !admin.is_owner}
+                onRemoved={handleRemoved}
+              />
             ))}
           </ul>
         )}
