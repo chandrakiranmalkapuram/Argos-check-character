@@ -371,7 +371,7 @@ describe('Voice Confusion Reference — Shared Persistence & Community Updates',
       expect(response.report).toBeDefined();
       expect(response.report?.voiced_location).toBe('20BK');
       expect(response.report?.found_location).toBe('20KB');
-      expect(response.report?.status).toBe('community_submitted');
+      expect(response.report?.status).toBe('pending'); // Held until an admin approves it
       expect(response.report?.provenance).toBe('community_submitted');
       expect(response.report?.confirmations_count).toBe(1);
     });
@@ -421,7 +421,9 @@ describe('Voice Confusion Reference — Shared Persistence & Community Updates',
       expect(second.is_corroboration).toBe(true);
       expect(second.report?.id).toBe(first.report?.id);
       expect(second.report?.confirmations_count).toBe(2);
-      expect(second.message).toContain('Corroboration recorded');
+      // Still waiting for an admin, so it must not claim to be shared
+      expect(second.is_public).toBe(false);
+      expect(second.message).toContain('not public at the moment');
     });
   });
 

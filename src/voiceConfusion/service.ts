@@ -1,7 +1,7 @@
 /**
  * Database access, authentication, and service layer for Voice Confusion Reference.
  * Handles:
- * - Supabase Auth with email magic-link authentication (and offline/demo simulation)
+ * - Admin sign-in with email and password (visitors never sign in), and adding admins
  * - Server-verified user roles (admin, moderator, user) from protected database tables
  * - Community report submissions & shared persistence across all visitors
  * - Independent confirmations (+1 corroborations)
@@ -30,12 +30,18 @@ import type {
   SearchReportsResult,
   AuthUser,
   UserRole,
-  MagicLinkResponse
+  ActionResponse,
+  AdminAccount,
+  AddAdminResponse
 } from './types.ts';
 
-/** Shown after a new report is saved: the database auto-approves every new report. */
-export const PUBLISHED_REPORT_MESSAGE =
-  'Location correction published! It is now visible to everyone and used in suggestions straight away.';
+/** Shown after a new report is saved: the database holds every new report for an admin. */
+export const REPORT_AWAITING_REVIEW_MESSAGE =
+  'Report sent. It will be visible to everyone once an admin approves it.';
+
+/** Shown when someone reports a pair that exists but is not public (waiting, flagged or rejected). */
+export const REPORT_ALREADY_HELD_MESSAGE =
+  'This mix-up was already reported. It is not public at the moment; an admin decides whether it is published.';
 
 /**
  * Authoritative initial seed observations.
@@ -54,9 +60,19 @@ export const SEED_REFERENCE_OBSERVATIONS: VoiceConfusionReport[] = [
 
 export const SEED_OBSERVATIONS = SEED_REFERENCE_OBSERVATIONS;
 
+/** Statuses visitors can see. Must match the "Public can view active community reports" policy. */
+const PUBLIC_STATUSES: VoiceConfusionStatus[] = ['community_submitted', 'confirmed', 'approved'];
+
 // In-memory store for fallback/test mode
 let localReportsStore: VoiceConfusionReport[] = [...SEED_REFERENCE_OBSERVATIONS];
 let localAuthUser: AuthUser | null = null;
+const localAuthListeners = new Set<(user: AuthUser | null) => void>();
+
+function setLocalAuthUser(user: AuthUser | null): void {
+  localAuthUser = user;
+  for (const listener of [...localAuthListeners]) listener(user);
+}
+
 const localRateLimitMap = new Map<string, number[]>();
 const localUserConfirmationsMap = new Map<string, Set<string>>(); // clientHash -> Set of report IDs confirmed
 const localUserFlagsMap = new Map<string, Set<string>>(); // clientHash -> Set of report IDs flagged
@@ -66,6 +82,9 @@ const protectedServerRolesMap = new Map<string, UserRole>([
   ['moderator@stockroom.test', 'moderator'],
   ['admin@stockroom.test', 'admin']
 ]);
+
+const demoRoles = new Map(protectedServerRolesMap);
+const localAdminAddedBy = new Map<string, string>();
 
 /**
  * Checks whether database persistence is active (live Supabase credentials configured).
@@ -80,6 +99,9 @@ export function isPersistenceConfigured(): boolean {
 export function resetTestStore(): void {
   localReportsStore = [...SEED_REFERENCE_OBSERVATIONS];
   localAuthUser = null;
+  protectedServerRolesMap.clear();
+  for (const [email, role] of demoRoles) protectedServerRolesMap.set(email, role);
+  localAdminAddedBy.clear();
   localRateLimitMap.clear();
   localUserConfirmationsMap.clear();
   localUserFlagsMap.clear();
@@ -123,14 +145,16 @@ async function resolveServerVerifiedRole(userId: string, appMetadataRole?: strin
 
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data: roleRow, error } = await supabase
+      // One person can hold both roles, so read every row and keep the highest
+      const { data: roleRows, error } = await supabase
         .from('user_roles')
         .select('role')
-        .eq('user_id', userId)
-        .maybeSingle();
+        .eq('user_id', userId);
 
-      if (!error && roleRow && (roleRow.role === 'admin' || roleRow.role === 'moderator')) {
-        return roleRow.role as UserRole;
+      if (!error && roleRows) {
+        const roles = roleRows.map(row => row.role);
+        if (roles.includes('admin')) return 'admin';
+        if (roles.includes('moderator')) return 'moderator';
       }
 
       const { data: modRow } = await supabase
@@ -165,7 +189,8 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
         email: user.email || '',
         role,
         isModerator: role === 'moderator' || role === 'admin',
-        isAdmin: role === 'admin'
+        isAdmin: role === 'admin',
+        mustChangePassword: user.user_metadata?.must_change_password === true
       };
     } catch (err) {
       console.warn('Error reading session:', err);
@@ -176,86 +201,116 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   return localAuthUser;
 }
 
-export const DEFAULT_AUTH_REDIRECT_URL = 'https://chandrakiran.dev/checkcharacter/';
-
-/**
- * Resolves an explicit, safe redirect URL for Supabase magic-link authentication.
- */
-export function getAuthRedirectUrl(redirectTo?: string): string {
-  if (redirectTo) {
-    return redirectTo;
-  }
-
-  if (typeof window !== 'undefined' && window.location) {
-    const { origin, hostname } = window.location;
-
-    if (hostname.endsWith('pages.dev') || hostname.endsWith('workers.dev')) {
-      return origin;
-    }
-
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return origin;
-    }
-  }
-
-  return DEFAULT_AUTH_REDIRECT_URL;
-}
-
-/**
- * Signs in using Supabase email magic-link.
- */
-export async function signInWithMagicLink(
-  email: string,
-  redirectTo?: string
-): Promise<MagicLinkResponse> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    return {
-      success: false,
-      error: 'Please enter a valid email address.'
-    };
-  }
-
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const targetRedirect = getAuthRedirectUrl(redirectTo);
-      const { error } = await supabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: {
-          emailRedirectTo: targetRedirect
-        }
-      });
-
-      if (error) {
-        return { success: false, error: error.message };
-      }
-
-      return {
-        success: true,
-        message: `Magic link sent to ${cleanEmail}. Please check your inbox to sign in.`
-      };
-    } catch (err: any) {
-      return {
-        success: false,
-        error: err?.message || 'Failed to send magic link.'
-      };
-    }
-  }
-
-  // Offline / Demo fallback
-  const role = protectedServerRolesMap.get(cleanEmail) || 'user';
-  localAuthUser = {
-    id: `local-usr-${cleanEmail.replace(/[^a-z0-9]/g, '_')}`,
-    email: cleanEmail,
+function createDemoUser(email: string): AuthUser {
+  const role = protectedServerRolesMap.get(email) || 'user';
+  return {
+    id: `local-usr-${email.replace(/[^a-z0-9]/g, '_')}`,
+    email,
     role,
     isModerator: role === 'moderator' || role === 'admin',
     isAdmin: role === 'admin'
   };
+}
 
-  return {
-    success: true,
-    message: `Signed in as ${cleanEmail} (${role.toUpperCase()} role active in demo mode).`
-  };
+/**
+ * Signs in with an email and password. Accounts are created by the owner in the
+ * Supabase dashboard; this never creates one. Signing in grants nothing by
+ * itself: what the account may do comes from user_roles, checked by the database.
+ */
+export async function signInWithPassword(email: string, password: string): Promise<ActionResponse> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, error: 'Enter a valid email address.' };
+  }
+  if (!password) {
+    return { success: false, error: 'Enter your password.' };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+      if (!error) return { success: true };
+      return {
+        success: false,
+        error: /invalid login credentials/i.test(error.message)
+          ? 'That email and password do not match an account.'
+          : error.message
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Could not sign in. Check your connection and try again.' };
+    }
+  }
+
+  // Offline / demo: no real accounts exist, and only in-memory sample data can be changed
+  setLocalAuthUser(createDemoUser(cleanEmail));
+  return { success: true };
+}
+
+export const MIN_PASSWORD_LENGTH = 10;
+
+/** Sets a new password for the signed-in admin, replacing a starting password if they had one. */
+export async function changePassword(password: string): Promise<ActionResponse> {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { success: false, error: `Use at least ${MIN_PASSWORD_LENGTH} characters.` };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase.auth.updateUser({ password, data: { must_change_password: false } });
+      return error ? { success: false, error: error.message } : { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'The password was not changed. Try again.' };
+    }
+  }
+
+  if (localAuthUser) setLocalAuthUser({ ...localAuthUser, mustChangePassword: false });
+  return { success: true };
+}
+
+/** Everyone with admin access. The database returns this to admins only. */
+export async function listAdmins(): Promise<AdminAccount[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc('list_admins');
+    if (error) throw new Error(error.message || 'Could not load the admins.');
+    return (data as AdminAccount[]) ?? [];
+  }
+
+  if (!localAuthUser?.isAdmin) throw new Error('Unauthorized: only admins can see who has access.');
+  return [...protectedServerRolesMap]
+    .filter(([, role]) => role === 'admin')
+    .map(([email]) => ({ email, added_at: null, added_by: localAdminAddedBy.get(email) ?? null }));
+}
+
+/**
+ * Gives someone admin access. The add-admin server function checks that the
+ * caller is an admin, creates the account, and returns a starting password once.
+ */
+export async function addAdmin(email: string): Promise<AddAdminResponse> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, error: 'Enter a valid email address.' };
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    const fallback = 'The admin was not added. Check your connection and try again.';
+    try {
+      const { data, error } = await supabase.functions.invoke('add-admin', { body: { email: cleanEmail } });
+      if (!error) return data as AddAdminResponse;
+      // Refusals arrive as an HTTP error whose body explains why
+      const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      return { success: false, error: typeof body?.error === 'string' ? body.error : fallback };
+    } catch {
+      return { success: false, error: fallback };
+    }
+  }
+
+  if (!localAuthUser?.isAdmin) return { success: false, error: 'Only admins can add admins.' };
+  if (protectedServerRolesMap.get(cleanEmail) === 'admin') {
+    return { success: false, error: `${cleanEmail} is already an admin.` };
+  }
+  protectedServerRolesMap.set(cleanEmail, 'admin');
+  localAdminAddedBy.set(cleanEmail, localAuthUser.email);
+  return { success: true, email: cleanEmail, password: 'demo-any-password' };
 }
 
 /**
@@ -265,7 +320,7 @@ export async function signOutUser(): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     await supabase.auth.signOut();
   }
-  localAuthUser = null;
+  setLocalAuthUser(null);
 }
 
 /**
@@ -275,29 +330,45 @@ export function onAuthStateChange(
   callback: (user: AuthUser | null) => void
 ): () => void {
   if (isSupabaseConfigured && supabase) {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const client = supabase;
+    let latestEvent = 0;
+    let stopped = false;
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      const eventNumber = ++latestEvent;
       if (!session) {
         callback(null);
         return;
       }
       const user = session.user;
-      const role = await resolveServerVerifiedRole(user.id, user.app_metadata?.role);
-      callback({
-        id: user.id,
-        email: user.email || '',
-        role,
-        isModerator: role === 'moderator' || role === 'admin',
-        isAdmin: role === 'admin'
-      });
+      // Supabase holds its auth lock while this callback runs, and a database query
+      // needs that lock too. Look the role up afterwards, or sign-in can hang.
+      setTimeout(async () => {
+        const role = await resolveServerVerifiedRole(user.id, user.app_metadata?.role);
+        // Ignore a slow answer if the person has signed out or switched account since
+        if (stopped || eventNumber !== latestEvent) return;
+        callback({
+          id: user.id,
+          email: user.email || '',
+          role,
+          isModerator: role === 'moderator' || role === 'admin',
+          isAdmin: role === 'admin',
+          mustChangePassword: user.user_metadata?.must_change_password === true
+        });
+      }, 0);
     });
 
     return () => {
+      stopped = true;
       subscription.unsubscribe();
     };
   }
 
+  localAuthListeners.add(callback);
   callback(localAuthUser);
-  return () => {};
+  return () => {
+    localAuthListeners.delete(callback);
+  };
 }
 
 // ============================================================================
@@ -311,8 +382,6 @@ export function onAuthStateChange(
 async function submitVoiceConfusionReportImpl(
   payload: ReportSubmissionPayload
 ): Promise<SubmissionResponse> {
-  const currentUser = await getCurrentUser();
-
   const validation = validateReportSubmission(payload);
   if (!validation.isValid || !validation.cleanedPayload) {
     const firstError = Object.values(validation.errors)[0] || 'Invalid submission data.';
@@ -327,7 +396,6 @@ async function submitVoiceConfusionReportImpl(
   const cleanReason: VoiceConfusionReason = validation.cleanedPayload.reason || 'similar_sounding';
   const cleanDetails = validation.cleanedPayload.details;
   const clientHash = payload.client_hash || getClientHash();
-  const rateLimitKey = currentUser ? currentUser.id : clientHash;
 
   if (isSupabaseConfigured && supabase) {
     try {
@@ -356,7 +424,7 @@ async function submitVoiceConfusionReportImpl(
           report: res.id
             ? {
                 id: String(res.id),
-                user_id: currentUser ? currentUser.id : null,
+                user_id: null,
                 voiced_location: cleanHeard,
                 found_location: cleanActual,
                 heard_location: cleanHeard,
@@ -398,7 +466,7 @@ async function submitVoiceConfusionReportImpl(
   }
 
   const now = Date.now();
-  const timestamps = (localRateLimitMap.get(rateLimitKey) || []).filter(t => now - t < 10 * 60 * 1000);
+  const timestamps = (localRateLimitMap.get(clientHash) || []).filter(t => now - t < 10 * 60 * 1000);
   if (timestamps.length >= 5) {
     return {
       success: false,
@@ -406,7 +474,7 @@ async function submitVoiceConfusionReportImpl(
     };
   }
   timestamps.push(now);
-  localRateLimitMap.set(rateLimitKey, timestamps);
+  localRateLimitMap.set(clientHash, timestamps);
 
   const existingReport = localReportsStore.find(
     r =>
@@ -424,7 +492,7 @@ async function submitVoiceConfusionReportImpl(
 
   const newReport: VoiceConfusionReport = {
     id: `local-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-    user_id: currentUser ? currentUser.id : null,
+    user_id: null,
     voiced_location: cleanHeard,
     found_location: cleanActual,
     raw_voiced_location: cleanHeard,
@@ -455,11 +523,30 @@ async function submitVoiceConfusionReportImpl(
 }
 
 /**
+ * Whether visitors can see a report. The submit RPC does not say, and visitors
+ * cannot read held reports, so "no row" means it is not public.
+ */
+async function isReportPublic(reportId: string): Promise<boolean> {
+  if (!supabase) return false;
+  try {
+    const { data, error } = await supabase
+      .from('voice_confusion_reports')
+      .select('id')
+      .eq('id', reportId)
+      .in('status', PUBLIC_STATUSES);
+    // If the check itself fails, keep the database's own message
+    return Boolean(error) || (data?.length ?? 0) > 0;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Community Reference API: Shares a location correction (Voiced location -> Found location).
  * 
  * Guarantees:
  * - Publicly accessible without requiring login.
- * - Newly submitted reports are immediately retrievable by all visitors.
+ * - New reports wait for an admin (status 'pending') and are hidden from visitors until approved.
  * - Duplicate detection: if the pair already exists, it corroborates the record
  *   by incrementing its independent confirmation count instead of creating duplicates.
  * - Rate limiting: max 5 submissions per 10 minutes per client hash.
@@ -474,8 +561,6 @@ async function submitLocationCorrectionImpl(
       error: 'Spam detection triggered. Bot submission rejected.'
     };
   }
-
-  const currentUser = await getCurrentUser();
 
   const validation = validateReportSubmission({
     voiced_location: payload.voiced_location,
@@ -501,7 +586,6 @@ async function submitLocationCorrectionImpl(
   const rawVoiced = payload.voiced_location;
   const rawFound = payload.found_location;
   const clientHash = clientHashOverride || payload.client_hash || getClientHash();
-  const rateLimitKey = currentUser ? currentUser.id : clientHash;
 
   // Supabase PostgreSQL Execution
   if (isSupabaseConfigured && supabase) {
@@ -533,16 +617,22 @@ async function submitLocationCorrectionImpl(
           };
         }
 
+        const isDuplicate = Boolean(res.is_duplicate);
+        const isPublic = isDuplicate && (await isReportPublic(String(res.id)));
+
         return {
           success: true,
-          is_duplicate: Boolean(res.is_duplicate),
-          is_corroboration: Boolean(res.is_duplicate),
+          is_duplicate: isDuplicate,
+          is_corroboration: isDuplicate,
+          is_public: isPublic,
           is_new_confirmation: res.is_new_confirmation !== undefined ? Boolean(res.is_new_confirmation) : undefined,
-          // New reports are auto-approved by the database trigger; the RPC's own text still
-          // calls them "unverified", so report the real outcome. Corroboration messages pass through.
-          message: res.is_duplicate
-            ? typeof res.message === 'string' ? res.message : 'Existing observation found.'
-            : PUBLISHED_REPORT_MESSAGE,
+          // A database trigger holds new reports for review; the RPC's own text still says
+          // they are public at once, so report the real outcome instead.
+          message: !isDuplicate
+            ? REPORT_AWAITING_REVIEW_MESSAGE
+            : !isPublic
+              ? REPORT_ALREADY_HELD_MESSAGE
+              : typeof res.message === 'string' ? res.message : 'Existing observation found.',
           report: res.id ? (res as unknown as VoiceConfusionReport) : undefined
         };
       }
@@ -571,7 +661,7 @@ async function submitLocationCorrectionImpl(
   }
 
   const now = Date.now();
-  const timestamps = (localRateLimitMap.get(rateLimitKey) || []).filter(t => now - t < 10 * 60 * 1000);
+  const timestamps = (localRateLimitMap.get(clientHash) || []).filter(t => now - t < 10 * 60 * 1000);
   if (timestamps.length >= 5) {
     return {
       success: false,
@@ -579,7 +669,7 @@ async function submitLocationCorrectionImpl(
     };
   }
   timestamps.push(now);
-  localRateLimitMap.set(rateLimitKey, timestamps);
+  localRateLimitMap.set(clientHash, timestamps);
 
   // Duplicate detection & Corroboration in local memory
   const existingReport = localReportsStore.find(
@@ -591,6 +681,7 @@ async function submitLocationCorrectionImpl(
   );
 
   if (existingReport) {
+    const isPublic = PUBLIC_STATUSES.includes(existingReport.status);
     const cleanClientHash = (clientHash || '').trim();
     const userConfirmations = localUserConfirmationsMap.get(cleanClientHash) || new Set<string>();
     const isNewClient = cleanClientHash.length >= 8 && !userConfirmations.has(existingReport.id);
@@ -606,7 +697,8 @@ async function submitLocationCorrectionImpl(
         is_duplicate: true,
         is_corroboration: true,
         is_new_confirmation: true,
-        message: `[Local Development] Existing observation found for ${cleanVoiced} -> ${cleanFound}. Corroboration recorded (+1 confirmation, now ${existingReport.confirmations_count}).`,
+        is_public: isPublic,
+        message: !isPublic ? REPORT_ALREADY_HELD_MESSAGE : `[Local Development] Existing observation found for ${cleanVoiced} -> ${cleanFound}. Corroboration recorded (+1 confirmation, now ${existingReport.confirmations_count}).`,
         report: existingReport
       };
     } else {
@@ -615,7 +707,10 @@ async function submitLocationCorrectionImpl(
         is_duplicate: true,
         is_corroboration: false,
         is_new_confirmation: false,
-        message: cleanClientHash.length >= 8
+        is_public: isPublic,
+        message: !isPublic
+          ? REPORT_ALREADY_HELD_MESSAGE
+          : cleanClientHash.length >= 8
           ? `[Local Development] Existing observation found for ${cleanVoiced} -> ${cleanFound}. You have already confirmed this location correction in this session.`
           : `[Local Development] Existing observation found for ${cleanVoiced} -> ${cleanFound}. Already recorded in community database.`,
         report: existingReport
@@ -626,7 +721,7 @@ async function submitLocationCorrectionImpl(
   // Insert new report in local memory
   const newReport: VoiceConfusionReport = {
     id: `local-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-    user_id: currentUser ? currentUser.id : null,
+    user_id: null,
     voiced_location: cleanVoiced,
     found_location: cleanFound,
     raw_voiced_location: rawVoiced,
@@ -639,7 +734,7 @@ async function submitLocationCorrectionImpl(
     actual_location_norm: cleanFound,
     reason,
     details: details ?? null,
-    status: 'community_submitted',
+    status: 'pending',
     provenance: 'community_submitted',
     confirmations_count: 1,
     flag_count: 0,
@@ -658,7 +753,8 @@ async function submitLocationCorrectionImpl(
 
   return {
     success: true,
-    message: '[Local Development] Location correction saved to local session memory (Supabase is not configured).',
+    is_public: false,
+    message: REPORT_AWAITING_REVIEW_MESSAGE,
     report: newReport
   };
 }
@@ -1285,41 +1381,14 @@ export async function fetchLocationReports(
   };
 }
 
-/**
- * Fetches user-submitted reports for "My Submissions" tab.
- */
-export async function fetchUserReports(): Promise<VoiceConfusionReport[]> {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) {
-    return [];
-  }
-
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('voice_confusion_reports')
-        .select('*')
-        .eq('user_id', currentUser.id)
-        .order('created_at', { ascending: false });
-
-      if (!error && data) {
-        return data as VoiceConfusionReport[];
-      }
-    } catch (err) {
-      console.warn('Failed to fetch user reports from Supabase:', err);
-    }
-  }
-
-  return localReportsStore.filter(r => r.user_id === currentUser.id);
-}
-
 // ============================================================================
 // Moderator Workflow
 // ============================================================================
 
 export async function fetchModerationQueue(
-  statusFilter: VoiceConfusionStatus = 'pending'
+  statusFilter: VoiceConfusionStatus | readonly VoiceConfusionStatus[] = 'pending'
 ): Promise<VoiceConfusionReport[]> {
+  const statuses = typeof statusFilter === 'string' ? [statusFilter] : [...statusFilter];
   const currentUser = await getCurrentUser();
   if (!currentUser || !currentUser.isModerator) {
     throw new Error('Unauthorized: only verified administrators and moderators can view moderation queues.');
@@ -1330,7 +1399,7 @@ export async function fetchModerationQueue(
       const { data, error } = await supabase
         .from('voice_confusion_reports')
         .select('*')
-        .eq('status', statusFilter)
+        .in('status', statuses)
         .order('created_at', { ascending: false });
 
       if (error) throw new Error(error.message);
@@ -1340,13 +1409,52 @@ export async function fetchModerationQueue(
     }
   }
 
-  return localReportsStore.filter(r => r.status === statusFilter);
+  return localReportsStore.filter(r => statuses.includes(r.status));
+}
+
+/** The four groups shown on the admin page, and the statuses in each. */
+export const REVIEW_GROUPS = {
+  waiting: ['pending'],
+  flagged: ['flagged'],
+  published: PUBLIC_STATUSES,
+  rejected: ['rejected']
+} as const satisfies Record<string, readonly VoiceConfusionStatus[]>;
+
+export type ReviewGroup = keyof typeof REVIEW_GROUPS;
+export type ReviewCounts = Record<ReviewGroup, number>;
+
+/** How many reports are in each review group. Moderators and admins only. */
+export async function fetchReviewCounts(): Promise<ReviewCounts> {
+  const currentUser = await getCurrentUser();
+  if (!currentUser?.isModerator) {
+    throw new Error('Unauthorized: only administrators and moderators can see review counts.');
+  }
+
+  const groups = Object.keys(REVIEW_GROUPS) as ReviewGroup[];
+  const counts = await Promise.all(
+    groups.map(async group => {
+      const statuses: readonly VoiceConfusionStatus[] = REVIEW_GROUPS[group];
+      if (isSupabaseConfigured && supabase) {
+        const { count, error } = await supabase
+          .from('voice_confusion_reports')
+          .select('id', { count: 'exact', head: true })
+          .in('status', [...statuses]);
+        if (error) throw new Error(error.message || 'Could not load the report counts.');
+        return count ?? 0;
+      }
+      return localReportsStore.filter(r => statuses.includes(r.status)).length;
+    })
+  );
+
+  return Object.fromEntries(groups.map((group, i) => [group, counts[i]])) as ReviewCounts;
 }
 
 async function updateReportStatusImpl(
   reportId: string,
   newStatus: VoiceConfusionStatus,
-  moderatorNotes?: string
+  moderatorNotes?: string,
+  /** Set to 0 when approving a flagged report, so old flags do not hide it again. */
+  flagCount?: number
 ): Promise<{ success: boolean; error?: string }> {
   const currentUser = await getCurrentUser();
   if (!currentUser || !currentUser.isModerator) {
@@ -1358,18 +1466,27 @@ async function updateReportStatusImpl(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('voice_confusion_reports')
         .update({
+          ...(flagCount === undefined ? {} : { flag_count: flagCount }),
           status: newStatus,
           moderator_notes: moderatorNotes || null,
           reviewed_by: currentUser.id,
           reviewed_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
-        .eq('id', reportId);
+        .eq('id', reportId)
+        .select('id');
 
       if (error) return { success: false, error: error.message };
+      // A change the database refuses comes back as "no rows changed", not as an error
+      if (!data?.length) {
+        return {
+          success: false,
+          error: 'Nothing was changed. The report no longer exists, or your account lost its admin access.'
+        };
+      }
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Database update failed.' };
@@ -1381,6 +1498,7 @@ async function updateReportStatusImpl(
 
   report.status = newStatus;
   report.moderator_notes = moderatorNotes || null;
+  if (flagCount !== undefined) report.flag_count = flagCount;
   report.updated_at = new Date().toISOString();
 
   return { success: true };

@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   submitVoiceConfusionReport,
   searchApprovedReports,
-  fetchUserReports,
-  signInWithMagicLink,
+  signInWithPassword,
   signOutUser,
   fetchModerationQueue,
   updateReportModerationStatus,
@@ -73,7 +72,7 @@ describe('Protected Moderation Workflow & Server-Authorised Roles', () => {
 
     it('prevents browser/client from tampering with server-assigned user roles', async () => {
       // Sign in normal user
-      await signInWithMagicLink('normal.picker@store.co.uk');
+      await signInWithPassword('normal.picker@store.co.uk', 'x');
       const user = await getCurrentUser();
       expect(user?.role).toBe('user');
       expect(user?.isModerator).toBe(false);
@@ -132,13 +131,6 @@ describe('Protected Moderation Workflow & Server-Authorised Roles', () => {
       expect(publicAfter.reports[0].id).toBe(reportId);
       expect(publicAfter.reports[0].status).toBe('approved');
 
-      // 7. Sign in as original submitter to verify they see their approved status and note in "My Reports"
-      setTestCurrentUser(normalUser);
-      const userReports = await fetchUserReports();
-      const myApproved = userReports.find(r => r.id === reportId);
-      expect(myApproved).toBeDefined();
-      expect(myApproved?.status).toBe('approved');
-      expect(myApproved?.moderator_notes).toBe('Verified on physical shelf layout.');
     });
 
     it('allows authorised administrator to reject a report so it remains hidden from public search', async () => {
@@ -166,13 +158,6 @@ describe('Protected Moderation Workflow & Server-Authorised Roles', () => {
       const searchRes = await searchApprovedReports({ query: '88AB' });
       expect(searchRes.reports).toHaveLength(0);
 
-      // 4. Submitter sees their report marked as rejected with moderator note
-      setTestCurrentUser(normalUser);
-      const submitterReports = await fetchUserReports();
-      const myRejected = submitterReports.find(r => r.id === reportId);
-      expect(myRejected).toBeDefined();
-      expect(myRejected?.status).toBe('rejected');
-      expect(myRejected?.moderator_notes).toContain('Does not meet stockroom');
     });
 
     it('verifies the full public submission and admin moderation lifecycle', async () => {
@@ -227,10 +212,9 @@ describe('Protected Moderation Workflow & Server-Authorised Roles', () => {
       expect(publicSearchAfter.reports[0].status).toBe('approved');
     });
 
-    it('handles magic-link sign in and session persistence simulation', async () => {
-      // Sign in via magic link
-      const magicRes = await signInWithMagicLink('moderator@stockroom.test');
-      expect(magicRes.success).toBe(true);
+    it('handles sign in and session persistence simulation', async () => {
+      const signInRes = await signInWithPassword('moderator@stockroom.test', 'x');
+      expect(signInRes.success).toBe(true);
 
       const user = await getCurrentUser();
       expect(user).toBeDefined();

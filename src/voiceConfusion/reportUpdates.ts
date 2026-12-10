@@ -16,7 +16,7 @@ import { supabase } from './supabaseClient.ts';
 
 export type ReportsChangedListener = () => void;
 
-/** Collapse bursts (e.g. an insert followed by its auto-approve update) into one refetch. */
+/** Collapse bursts (e.g. several reports approved in a row) into one refetch. */
 export const REPORT_CHANGE_DEBOUNCE_MS = 400;
 
 const listeners = new Set<ReportsChangedListener>();

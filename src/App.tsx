@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
 import { Header, type AppTab } from './components/Header.tsx';
 import { CalculatorInput } from './components/CalculatorInput.tsx';
 import { ResultCard } from './components/ResultCard.tsx';
@@ -7,15 +7,46 @@ import { ReverseLookupView } from './components/ReverseLookupView.tsx';
 import { SearchHistory } from './components/SearchHistory.tsx';
 import { InfoModal } from './components/InfoModal.tsx';
 import { VoiceConfusionView, type SubTab } from './voiceConfusion/VoiceConfusionView.tsx';
-import { AuthModal } from './voiceConfusion/components/AuthModal.tsx';
 import { getCurrentUser, onAuthStateChange, signOutUser } from './voiceConfusion/service.ts';
 import type { AuthUser } from './voiceConfusion/types.ts';
 import { evaluateQuery } from './logic/index.ts';
 import type { CheckMode } from './logic/types.ts';
 import { useSearchHistory } from './hooks/useSearchHistory.ts';
+import { useReviewCounts } from './admin/useReviewCounts.ts';
 import './styles/app.css';
 import './styles/voiceConfusion.css';
 import './styles/workspace.css';
+
+// Only admins open this page, so pickers never download it
+const AdminView = lazy(() => import('./admin/AdminView.tsx').then(m => ({ default: m.AdminView })));
+
+const ADMIN_HASH = '#admin';
+
+/** The admin page has its own address (#admin) so it can be bookmarked. */
+function useAdminRoute() {
+  const [isAdminPage, setIsAdminPage] = useState(() => window.location.hash === ADMIN_HASH);
+
+  useEffect(() => {
+    const sync = () => {
+      setIsAdminPage(window.location.hash === ADMIN_HASH);
+      if (window.location.hash === ADMIN_HASH) window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    };
+  }, []);
+
+  const leaveAdminPage = () => {
+    if (window.location.hash !== ADMIN_HASH) return;
+    window.history.pushState(null, '', window.location.pathname + window.location.search);
+    setIsAdminPage(false);
+  };
+
+  return { isAdminPage, leaveAdminPage };
+}
 
 /**
  * Phones: while the location box is focused the on-screen keyboard covers about
@@ -61,10 +92,15 @@ export function App() {
   const [activeMode, setActiveMode] = useState<CheckMode>('auto');
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [isHeaderAuthOpen, setIsHeaderAuthOpen] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const { isAdminPage, leaveAdminPage } = useAdminRoute();
+  const reviewCounts = useReviewCounts(Boolean(currentUser?.isModerator));
 
   useEffect(() => {
-    getCurrentUser().then(setCurrentUser);
+    getCurrentUser().then(user => {
+      setCurrentUser(user);
+      setIsAuthReady(true);
+    });
     const unsubscribe = onAuthStateChange(user => {
       setCurrentUser(user);
     });
@@ -146,19 +182,25 @@ export function App() {
   return (
     <>
       <Header
-        activeTab={activeAppTab}
+        activeTab={isAdminPage ? null : activeAppTab}
         onTabChange={tab => {
+          leaveAdminPage();
           setActiveAppTab(tab);
           window.scrollTo({ top: 0 });
         }}
         onOpenInfo={() => setIsInfoOpen(true)}
         currentUser={currentUser}
-        onOpenAuth={() => setIsHeaderAuthOpen(true)}
         onSignOut={signOutUser}
+        isAdminPage={isAdminPage}
+        waitingCount={reviewCounts?.waiting ?? 0}
       />
 
-      <main className={`app-container ${activeAppTab === 'calculator' ? 'app-container--workspace' : ''}`}>
-        {activeAppTab === 'calculator' ? (
+      <main className={`app-container ${!isAdminPage && activeAppTab === 'calculator' ? 'app-container--workspace' : ''}`}>
+        {isAdminPage ? (
+          <Suspense fallback={null}>
+            <AdminView key={currentUser?.id ?? 'signed-out'} currentUser={currentUser} isAuthReady={isAuthReady} counts={reviewCounts} />
+          </Suspense>
+        ) : activeAppTab === 'calculator' ? (
           <>
             <div className="calculator-sticky-stack">
               <div className="calc-primary">
@@ -255,10 +297,6 @@ export function App() {
       </footer>
 
       <InfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
-      <AuthModal
-        isOpen={isHeaderAuthOpen}
-        onClose={() => setIsHeaderAuthOpen(false)}
-      />
     </>
   );
 }

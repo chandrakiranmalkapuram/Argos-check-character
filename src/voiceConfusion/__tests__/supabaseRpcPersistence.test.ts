@@ -55,7 +55,7 @@ describe('Supabase RPC Persistence & Failure Safety (PER-01, PER-02, SEC-01, SEC
       }));
       expect(response.success).toBe(true);
       expect(response.is_duplicate).toBe(false);
-      expect(response.message).toContain('Location correction published!');
+      expect(response.message).toContain('once an admin approves it');
       expect(response.report?.id).toBe('mock-uuid-001');
     });
 
