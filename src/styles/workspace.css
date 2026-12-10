@@ -308,11 +308,8 @@
     display: none;
   }
 
-  /* Narrow left pane: badge and Listen/Copy on one line, dual results stacked */
-  .calc-primary .result-header {
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-  }
+  /* Narrow left pane: short badge, dual results stacked. Listen/Copy drop to a
+     second line when the badge is too long (RFC), instead of being cut off. */
 
   .calc-primary .badge-divider,
   .calc-primary .badge-system-tag + .badge-divider + span {
