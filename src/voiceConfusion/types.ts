@@ -69,6 +69,8 @@ export interface AdminAccount {
   added_at: string | null;
   /** Email of the admin who added them; null for the first admin. */
   added_by: string | null;
+  /** The one admin who can remove others. */
+  is_owner: boolean;
 }
 
 export interface AddAdminResponse extends ActionResponse {

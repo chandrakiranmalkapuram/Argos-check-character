@@ -279,9 +279,45 @@
 
 .admins-list li {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.875rem 1.125rem;
+}
+
+.admins-person {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.125rem;
-  padding: 0.875rem 1.125rem;
+  min-width: 0;
+}
+
+.admins-confirm {
+  flex-basis: 100%;
+  padding-top: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--slate-700);
+}
+
+.admins-confirm p,
+.admins-removed {
+  margin: 0;
+}
+
+.admins-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.admins-removed:not(:empty) {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  color: var(--emerald-800);
+  overflow-wrap: anywhere;
 }
 
 .admins-list li + li {

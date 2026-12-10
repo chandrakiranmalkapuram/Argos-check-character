@@ -10,6 +10,7 @@ import autoApprove from '../../../supabase/migrations/20261129000000_auto_approv
 import requireApproval from '../../../supabase/migrations/20261210000000_require_admin_approval.sql?raw';
 import addAdmins from '../../../supabase/migrations/20261210000001_admins_can_add_admins.sql?raw';
 import waitingSummary from '../../../supabase/migrations/20261210000002_waiting_report_summary.sql?raw';
+import ownerRemoves from '../../../supabase/migrations/20261210000003_owner_can_remove_admins.sql?raw';
 
 const ADMIN = '11111111-1111-4111-8111-111111111111';
 const SECOND = '33333333-3333-4333-8333-333333333333';
@@ -67,6 +68,8 @@ describe('Admin approval migration (run on top of the production sequence)', () 
     await pg.exec(addAdmins);
     await pg.exec(waitingSummary);
     await pg.exec(waitingSummary);
+    await pg.exec(ownerRemoves);
+    await pg.exec(ownerRemoves);
   }, 60_000);
 
   it('keeps reports that were already published', async () => {
@@ -157,5 +160,35 @@ describe('Admin approval migration (run on top of the production sequence)', () 
     expect(Object.keys(rows[0].s).sort()).toEqual(['newest', 'waiting']);
     expect(rows[0].s.waiting).toBe(pending.length);
     expect(new Date(rows[0].s.newest).getTime()).toBe(pending[0].created_at.getTime());
+  });
+
+  it('lets only the owner remove an admin, and never the owner', async () => {
+    const remove = (email: string) => pg.query('SELECT remove_admin($1)', [email]);
+    await as('anon');
+    await expect(remove('second@example.test')).rejects.toThrow(/permission denied/);
+    await as('authenticated', SECOND);
+    await expect(remove('picker@example.test')).rejects.toThrow(/Only the owner/);
+    await expect(remove('admin@example.test')).rejects.toThrow(/Only the owner/);
+    // Nor can an admin make themselves the owner
+    await pg.query(`UPDATE user_roles SET is_owner = true WHERE user_id = '${SECOND}'`);
+
+    await as('authenticated', ADMIN);
+    await expect(remove('admin@example.test')).rejects.toThrow(/owner can't be removed/);
+    await expect(remove('nobody@example.test')).rejects.toThrow(/no longer an admin/);
+    const { rows: before } = await pg.query('SELECT email, is_owner FROM list_admins()');
+    expect(before).toContainEqual({ email: 'admin@example.test', is_owner: true });
+    expect(before).toContainEqual({ email: 'second@example.test', is_owner: false });
+
+    await remove(' Second@Example.test ');
+    const { rows: after } = await pg.query('SELECT email, added_by, is_owner FROM list_admins()');
+    expect(after).toEqual([
+      { email: 'admin@example.test', added_by: null, is_owner: true },
+      { email: 'picker@example.test', added_by: null, is_owner: false } // added by the person just removed
+    ]);
+
+    // A session that is still open can do nothing
+    await as('authenticated', SECOND);
+    await expect(pg.query('SELECT * FROM list_admins()')).rejects.toThrow(/Only admins/);
+    await expect(pg.query(`SELECT grant_admin('${SECOND}')`)).rejects.toThrow(/Only admins/);
   });
 });

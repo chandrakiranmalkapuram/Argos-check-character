@@ -6,6 +6,7 @@ import {
   fetchModerationQueue,
   fetchReviewCounts,
   flagReport,
+  removeAdmin,
   resetTestStore,
   searchCommunityReports,
   setTestCurrentUser,
@@ -95,6 +96,39 @@ describe('admin page', () => {
     fireEvent.change(await screen.findByLabelText('Their email'), { target: { value: 'third@store.test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add admin' }));
     expect(await screen.findByText('Added by second@store.test')).toBeTruthy();
+  });
+
+  it('lets only the owner remove an admin, after confirming', async () => {
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage admins' }));
+    for (const email of ['second@store.test', 'third@store.test']) {
+      fireEvent.change(await screen.findByLabelText('Their email'), { target: { value: email } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add admin' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    }
+    // The owner can't remove themselves
+    expect(screen.queryByRole('button', { name: 'Remove admin@stockroom.test' })).toBeNull();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove third@store.test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove third@store.test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove admin' }));
+    expect(await screen.findByText('third@store.test is no longer an admin.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove third@store.test' })).toBeNull();
+
+    // Another admin sees everyone but can't remove anyone
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    await signIn('second@store.test');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage admins' }));
+    expect(await screen.findByText('admin@stockroom.test')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect((await removeAdmin('admin@stockroom.test')).error).toContain('Only the owner');
+
+    // The removed admin no longer gets in
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    await signIn('third@store.test');
+    expect(await screen.findByRole('heading', { name: /can’t review reports/ })).toBeTruthy();
   });
 
   it('does not offer admin management to a moderator', async () => {

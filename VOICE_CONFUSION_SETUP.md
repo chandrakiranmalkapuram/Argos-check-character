@@ -104,6 +104,7 @@ Run these in order after Migration 4:
 - [`20261210000000_require_admin_approval.sql`](supabase/migrations/20261210000000_require_admin_approval.sql): holds new reports for admin approval. **Create an admin first (section 5)**, otherwise nobody can approve anything.
 - [`20261210000001_admins_can_add_admins.sql`](supabase/migrations/20261210000001_admins_can_add_admins.sql): lets admins add other admins from the admin page. Needs the `add-admin` function ([`supabase/functions/add-admin`](supabase/functions/add-admin/index.ts)), deployed with JWT verification on.
 - [`20261210000002_waiting_report_summary.sql`](supabase/migrations/20261210000002_waiting_report_summary.sql): how many reports are waiting, for the email alerts below.
+- [`20261210000003_owner_can_remove_admins.sql`](supabase/migrations/20261210000003_owner_can_remove_admins.sql): marks the first admin as the owner, who can remove other admins. Needs at least one admin to exist first.
 
 ---
 
@@ -132,6 +133,8 @@ Go to **Authentication -> Providers -> Email** and make sure it is **ON**. It is
 Visitors never sign in. Only admins do, at `#admin`.
 
 **Every admin after the first** is added on the admin page under **Manage admins**. The page shows a starting password once; the new admin replaces it when they first sign in. Accounts that already exist are refused, never promoted.
+
+**Removing an admin** is done on the same page, and only the owner can do it. It deletes that person's account; reports they reviewed stay as they are. The owner is the first admin (`user_roles.is_owner`) and can't be removed.
 
 **The first admin** has to be set up by hand, as below.
 
