@@ -9,6 +9,7 @@ import m4 from '../../../supabase/migrations/20261019000000_voice_confusion_refe
 import autoApprove from '../../../supabase/migrations/20261129000000_auto_approve_submissions.sql?raw';
 import requireApproval from '../../../supabase/migrations/20261210000000_require_admin_approval.sql?raw';
 import addAdmins from '../../../supabase/migrations/20261210000001_admins_can_add_admins.sql?raw';
+import waitingSummary from '../../../supabase/migrations/20261210000002_waiting_report_summary.sql?raw';
 
 const ADMIN = '11111111-1111-4111-8111-111111111111';
 const SECOND = '33333333-3333-4333-8333-333333333333';
@@ -64,6 +65,8 @@ describe('Admin approval migration (run on top of the production sequence)', () 
     await pg.exec('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;');
     await pg.exec(addAdmins);
     await pg.exec(addAdmins);
+    await pg.exec(waitingSummary);
+    await pg.exec(waitingSummary);
   }, 60_000);
 
   it('keeps reports that were already published', async () => {
@@ -140,5 +143,19 @@ describe('Admin approval migration (run on top of the production sequence)', () 
     expect(rows).toContainEqual({ email: 'admin@example.test', added_by: null });
     expect(rows).toContainEqual({ email: 'second@example.test', added_by: 'admin@example.test' });
     expect(rows).toContainEqual({ email: 'picker@example.test', added_by: 'second@example.test' });
+  });
+
+  it('tells the alerts Worker how many reports wait, and nothing about what is in them', async () => {
+    await as('owner');
+    const { rows: pending } = await pg.query<{ created_at: Date }>(
+      `SELECT created_at FROM voice_confusion_reports WHERE status = 'pending' ORDER BY created_at DESC`
+    );
+    expect(pending.length).toBeGreaterThan(0);
+
+    await as('anon');
+    const { rows } = await pg.query<{ s: { waiting: number; newest: string } }>('SELECT waiting_report_summary() AS s');
+    expect(Object.keys(rows[0].s).sort()).toEqual(['newest', 'waiting']);
+    expect(rows[0].s.waiting).toBe(pending.length);
+    expect(new Date(rows[0].s.newest).getTime()).toBe(pending[0].created_at.getTime());
   });
 });

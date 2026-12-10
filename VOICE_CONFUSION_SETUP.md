@@ -103,6 +103,7 @@ Run these in order after Migration 4:
 - [`20261205000000_realtime_voice_confusion_reports.sql`](supabase/migrations/20261205000000_realtime_voice_confusion_reports.sql): live updates.
 - [`20261210000000_require_admin_approval.sql`](supabase/migrations/20261210000000_require_admin_approval.sql): holds new reports for admin approval. **Create an admin first (section 5)**, otherwise nobody can approve anything.
 - [`20261210000001_admins_can_add_admins.sql`](supabase/migrations/20261210000001_admins_can_add_admins.sql): lets admins add other admins from the admin page. Needs the `add-admin` function ([`supabase/functions/add-admin`](supabase/functions/add-admin/index.ts)), deployed with JWT verification on.
+- [`20261210000002_waiting_report_summary.sql`](supabase/migrations/20261210000002_waiting_report_summary.sql): how many reports are waiting, for the email alerts below.
 
 ---
 
@@ -166,6 +167,17 @@ SELECT u.email, r.role, r.assigned_at
 FROM public.user_roles r
 JOIN auth.users u ON u.id = r.user_id;
 ```
+
+### Email alerts for new reports
+A separate Cloudflare Worker in [`alerts/`](alerts/worker.ts) checks every 10 minutes and sends one email if new reports are waiting. The email gives the number waiting and a link to the admin page, not what the reports say.
+
+To set it up:
+1. Run the `waiting_report_summary` migration (section 3).
+2. In Cloudflare, go to **Email Service -> Email Routing -> Destination Addresses** and add each address that should get alerts. Its owner has to click the link Cloudflare sends.
+3. Run `npm run deploy:alerts`. Merging to `main` does not deploy this Worker.
+4. Run `npx wrangler secret put ALERT_TO -c alerts/wrangler.jsonc` and enter the address, or several separated by commas. It is a secret because this repository is public.
+
+Adding an admin on the admin page does not sign them up for alerts. To stop the alerts, run `npx wrangler delete -c alerts/wrangler.jsonc`.
 
 ---
 

@@ -1,0 +1,24 @@
+{
+  // Emails an admin when new reports are waiting. Separate from the site's own
+  // Worker, so a problem here can never affect pickers.
+  // Deploy with: npm run deploy:alerts (merging to main does not deploy this)
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "argos-check-character-alerts",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-12",
+  // No web address: it only runs on its timer
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true },
+  // Remembers the newest report already emailed about. Created on first deploy.
+  "kv_namespaces": [{ "binding": "ALERT_STATE" }],
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["alerts@chandrakiran.dev"] }],
+  // ALERT_TO (who gets the emails) is set as a secret, because this repo is public
+  "vars": {
+    "SUPABASE_URL": "https://xsgedcctoottzwxypzop.supabase.co",
+    // Public by design: the same key is in the site's own JavaScript
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_6DhMto5hwQVX_09YkoMbRw_GfRu7Z_R",
+    "ADMIN_URL": "https://chandrakiran.dev/checkcharacter/#admin"
+  }
+}
