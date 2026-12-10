@@ -121,6 +121,21 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
+          {/* Only admins have accounts, so the label says who it is for */}
+          {!currentUser && (
+            <a
+              href="#admin"
+              className={`header-admin-link header-login ${isAdminPage ? 'active' : ''}`}
+              aria-current={isAdminPage ? 'page' : undefined}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              Admin login
+            </a>
+          )}
+
           <button
             type="button"
             className="header-icon-btn"

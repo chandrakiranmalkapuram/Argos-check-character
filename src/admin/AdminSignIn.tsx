@@ -23,8 +23,8 @@ export const AdminSignIn: React.FC = () => {
   return (
     <div className="admin-signin">
       <div className="admin-signin-form">
-        <h1 className="admin-title">Admin sign in</h1>
-        <p className="admin-lead">Only admins need to sign in. Everyone else can use the site and report mix-ups without an account.</p>
+        <h1 className="admin-title">Admin login</h1>
+        <p className="admin-lead">Only admins need to log in. Everyone else can use the site and report mix-ups without an account.</p>
 
         {!isSupabaseConfigured && (
           <p className="admin-message admin-message--info">
@@ -48,7 +48,7 @@ export const AdminSignIn: React.FC = () => {
           {error && <p className="admin-message admin-message--error" role="alert">{error}</p>}
 
           <button type="submit" className="vc-btn vc-btn-primary admin-submit" disabled={isBusy}>
-            {isBusy ? 'Please wait…' : 'Sign in'}
+            {isBusy ? 'Please wait…' : 'Log in'}
           </button>
         </form>
       </div>

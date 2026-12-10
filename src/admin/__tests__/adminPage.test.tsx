@@ -20,7 +20,7 @@ const isPublic = async (code: string) => (await searchCommunityReports({ query: 
 async function signIn(email: string) {
   fireEvent.change(await screen.findByLabelText('Email', {}, { timeout: 5000 }), { target: { value: email } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'any password' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 }
 
 describe('admin page', () => {
@@ -40,7 +40,7 @@ describe('admin page', () => {
 
   it('asks for a sign-in and shows no reports before it', async () => {
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Admin sign in' }, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Admin login' }, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByText('61AB')).toBeNull();
   });
 
@@ -118,17 +118,23 @@ describe('admin page', () => {
     expect(await screen.findByRole('heading', { name: 'Review reports' })).toBeTruthy();
   });
 
-  it('asks visitors to sign in nowhere else', async () => {
+  it('opens from the login button in the header', async () => {
+    window.location.hash = '';
+    render(<App />);
+    expect(screen.getByRole('link', { name: 'Admin login' }).getAttribute('href')).toBe('#admin');
+  });
+
+  it('never asks visitors to sign in to report a mix-up', async () => {
     window.location.hash = '';
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: /Voice reference/ }));
     fireEvent.click(screen.getByRole('tab', { name: /Report a mix-up/ }));
-    expect(screen.queryByRole('button', { name: /sign in/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /sign in|log in/i })).toBeNull();
   });
 
   it('leaves the admin page from the main navigation', async () => {
     render(<App />);
-    await screen.findByRole('heading', { name: 'Admin sign in' }, { timeout: 5000 });
+    await screen.findByRole('heading', { name: 'Admin login' }, { timeout: 5000 });
     const nav = screen.getByRole('tablist', { name: 'Main sections' });
     fireEvent.click(within(nav).getByRole('tab', { name: /Calculator/ }));
     expect(screen.getByTestId('location-query-input')).toBeTruthy();

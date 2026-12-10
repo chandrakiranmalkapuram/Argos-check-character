@@ -142,7 +142,7 @@ npm run lint
    - Submit the exact same heard location, actual location, and reason again.
    - The server and database layer block duplicate entries with an informative notice.
 6. **Admin page (protected):**
-   - Open `#admin` (for example `http://localhost:5173/#admin`). Visitors see no link to it.
+   - Open `#admin` (for example `http://localhost:5173/#admin`), or use the **Admin login** button at the top right.
    - Sign in with an admin or moderator account. In demo mode use `admin@stockroom.test` with any password.
    - **Waiting** lists new reports. **Approve** publishes one to everyone, **Reject** keeps it hidden, and **Undo** reverses the last decision.
    - **Flagged** lists reports that 3 people flagged as wrong. **Published** lets you take a report down.
