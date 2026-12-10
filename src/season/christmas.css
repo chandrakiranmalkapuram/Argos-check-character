@@ -1,6 +1,7 @@
 /*
- * Christmas: evergreen, berry and brass on frost. Lights hang from the header
- * and snow settles on the check character.
+ * Christmas: evergreen, berry and brass on frost. Lights hang from the header,
+ * friends peek over the check character, snow falls and a village sits at the
+ * bottom. Decoration is always behind or between cards, never over text.
  *
  * Risk and status colours (amber, rose, emerald badges) are left alone because
  * pickers read meaning from them.
@@ -25,6 +26,7 @@ html[data-season='christmas'] {
 
   /* Frost */
   --slate-50: #f1f6f7;
+  --winter-sky: #cfe3ea;
 
   --brass: #f2ca7e;
   --lights-height: 34px;
@@ -72,6 +74,117 @@ html[data-season='christmas'] .app-header::after {
 /* Room for the lights, so they never cover anything */
 html[data-season='christmas'] .app-container {
   padding-top: calc(var(--lights-height) + 0.375rem);
+}
+
+/* ---------- Santa hat on the logo ---------- */
+html[data-season='christmas'] .header-brand .logo-wrapper {
+  position: relative;
+}
+
+html[data-season='christmas'] .header-brand .logo-wrapper::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: -9px;
+  width: 28px;
+  height: 21px;
+  background: url('./hat.svg') no-repeat center / contain;
+  transform: rotate(-14deg);
+}
+
+/* ---------- Falling snow, behind everything ---------- */
+html[data-season='christmas'] body {
+  background-color: var(--winter-sky);
+}
+
+html[data-season='christmas'] body::before,
+html[data-season='christmas'] body::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  top: -400px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+html[data-season='christmas'] body::before {
+  background: url('./flakes-far.svg');
+  animation: snowfall 40s linear infinite;
+}
+
+html[data-season='christmas'] body::after {
+  background: url('./flakes-near.svg');
+  animation: snowfall 24s linear infinite;
+}
+
+/* Moves by exactly one tile, so the loop has no seam */
+@keyframes snowfall {
+  to {
+    transform: translateY(400px);
+  }
+}
+
+/* ---------- Village ---------- */
+html[data-season='christmas'] .app-footer {
+  position: relative;
+  border-top: 0;
+}
+
+html[data-season='christmas'] .app-footer::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 150px;
+  background: url('./village.svg') repeat-x center bottom;
+  pointer-events: none;
+}
+
+html[data-season='christmas'] .app-container {
+  padding-bottom: 160px;
+}
+
+/* The calculator fills wide screens and hides the footer, so the page holds the village */
+@media (min-width: 1000px) {
+  html[data-season='christmas'] #root:has(.app-container--workspace) {
+    background: url('./village.svg') repeat-x left bottom;
+  }
+
+  html[data-season='christmas'] .app-container--workspace {
+    padding-bottom: 1.25rem;
+  }
+}
+
+/* Keeps the small print readable in front of the village */
+html[data-season='christmas'] .workspace-disclaimer {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--slate-600);
+}
+
+/* ---------- Friends peeking over the check character ---------- */
+html[data-season='christmas'] .input-card {
+  position: relative;
+}
+
+html[data-season='christmas'] .input-card + .result-card {
+  margin-top: 2.5rem;
+}
+
+html[data-season='christmas'] .input-card:has(+ .result-card)::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 0;
+  left: 0;
+  height: calc(2.5rem + 0.875rem);
+  background: url('./friends.svg') no-repeat center bottom / auto 100%;
+  pointer-events: none;
 }
 
 /* ---------- Check character ---------- */
@@ -122,5 +235,13 @@ html[data-season='christmas'] .result-card .check-char-title {
 @media (max-width: 760px) {
   html[data-season='christmas'].is-typing .app-container {
     padding-top: 0.5rem;
+  }
+
+  html[data-season='christmas'].is-typing .input-card + .result-card {
+    margin-top: 0;
+  }
+
+  html[data-season='christmas'].is-typing .input-card::after {
+    display: none;
   }
 }
