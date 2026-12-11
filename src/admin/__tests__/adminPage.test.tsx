@@ -131,11 +131,32 @@ describe('admin page', () => {
     expect(await screen.findByRole('heading', { name: /can’t review reports/ })).toBeTruthy();
   });
 
+  it('shows admins how many devices use the site, and how to read it without the chart', async () => {
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    fireEvent.click(await screen.findByRole('button', { name: 'Usage' }));
+    expect(await screen.findByRole('heading', { name: 'Devices that used the site' })).toBeTruthy();
+    expect(screen.getByText('Last 7 days').nextElementSibling?.textContent).toBe('31');
+    expect(screen.getAllByRole('row', { hidden: true })).toHaveLength(31); // a heading and 30 days
+    fireEvent.click(screen.getByRole('button', { name: 'Back to reports' }));
+    expect(await screen.findByRole('heading', { name: 'Review reports' })).toBeTruthy();
+  });
+
+  it('lets anyone stop their device being counted', () => {
+    window.location.hash = '';
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Don’t count this device' })[0]);
+    expect(screen.queryByRole('button', { name: 'Don’t count this device' })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Count it again' })[0]);
+    expect(screen.getAllByRole('button', { name: 'Don’t count this device' }).length).toBeGreaterThan(0);
+  });
+
   it('does not offer admin management to a moderator', async () => {
     render(<App />);
     await signIn('moderator@stockroom.test');
     expect(await screen.findByRole('heading', { name: 'Review reports' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Usage' })).toBeNull();
   });
 
   it('makes a new admin replace the starting password before anything else', async () => {

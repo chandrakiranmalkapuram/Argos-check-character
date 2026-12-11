@@ -13,6 +13,8 @@ import { evaluateQuery } from './logic/index.ts';
 import type { CheckMode } from './logic/types.ts';
 import { useSearchHistory } from './hooks/useSearchHistory.ts';
 import { useReviewCounts } from './admin/useReviewCounts.ts';
+import { UsageNote } from './usage/UsageNote.tsx';
+import { usage } from './usage/usage.ts';
 import './styles/app.css';
 import './styles/voiceConfusion.css';
 import './styles/workspace.css';
@@ -21,6 +23,9 @@ import './styles/workspace.css';
 const AdminView = lazy(() => import('./admin/AdminView.tsx').then(m => ({ default: m.AdminView })));
 
 const ADMIN_HASH = '#admin';
+
+/** Shown when the page opens, so it doesn't count as a code someone checked. */
+const EXAMPLE_LOCATION = '10AK';
 
 /** The admin page has its own address (#admin) so it can be bookmarked. */
 function useAdminRoute() {
@@ -88,7 +93,7 @@ function useTypingMode() {
 }
 
 export function App() {
-  const [query, setQuery] = useState('10AK');
+  const [query, setQuery] = useState(EXAMPLE_LOCATION);
   const [activeMode, setActiveMode] = useState<CheckMode>('auto');
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -125,7 +130,9 @@ export function App() {
 
     const timer = setTimeout(() => {
       if (lastRecordedQueryRef.current !== trimmed) {
+        const isOpeningExample = !lastRecordedQueryRef.current && trimmed === EXAMPLE_LOCATION;
         lastRecordedQueryRef.current = trimmed;
+        if (!isOpeningExample) usage.countCheck();
 
         let primarySummary = '';
         let spokenSummary = '';
@@ -154,6 +161,10 @@ export function App() {
   }, [query, evaluation, activeMode, addSearch]);
 
   const [activeAppTab, setActiveAppTab] = useState<AppTab>('calculator');
+  useEffect(() => {
+    if (activeAppTab === 'voice-confusion') usage.countVisit();
+  }, [activeAppTab]);
+
   const [voiceConfusionQuery, setVoiceConfusionQuery] = useState('');
   const [voiceConfusionFound, setVoiceConfusionFound] = useState('');
 
@@ -247,7 +258,8 @@ export function App() {
                 />
 
                 <p className="workspace-disclaimer">
-                  Independent stockroom tool. Not affiliated with Argos or J Sainsbury plc. Calculations run in your browser.
+                  Independent stockroom tool. Not affiliated with Argos or J Sainsbury plc. Calculations run in your browser.{' '}
+                  <UsageNote />
                 </p>
               </div>
 
@@ -293,6 +305,9 @@ export function App() {
         </div>
         <p className="footer-disclaimer">
           Independent stockroom verification utility. Not affiliated with, endorsed by, or associated with Argos or J Sainsbury plc. Calculations execute 100% locally in your browser.
+        </p>
+        <p className="footer-disclaimer">
+          <UsageNote />
         </p>
       </footer>
 

@@ -105,6 +105,7 @@ Run these in order after Migration 4:
 - [`20261210000001_admins_can_add_admins.sql`](supabase/migrations/20261210000001_admins_can_add_admins.sql): lets admins add other admins from the admin page. Needs the `add-admin` function ([`supabase/functions/add-admin`](supabase/functions/add-admin/index.ts)), deployed with JWT verification on.
 - [`20261210000002_waiting_report_summary.sql`](supabase/migrations/20261210000002_waiting_report_summary.sql): how many reports are waiting, for the email alerts below.
 - [`20261210000003_owner_can_remove_admins.sql`](supabase/migrations/20261210000003_owner_can_remove_admins.sql): marks the first admin as the owner, who can remove other admins. Needs at least one admin to exist first.
+- [`20261211000000_usage_counts.sql`](supabase/migrations/20261211000000_usage_counts.sql): counts devices for the Usage section below.
 
 ---
 
@@ -170,6 +171,13 @@ SELECT u.email, r.role, r.assigned_at
 FROM public.user_roles r
 JOIN auth.users u ON u.id = r.user_id;
 ```
+
+### Usage numbers
+**Usage** on the admin page shows how many devices use the site and how many codes they check. Run the `usage_counts` migration (section 3) to start counting.
+
+- A device is a random ID the browser makes when someone first checks a code or opens the Voice reference. The count holds no names, emails or location codes.
+- Only the published site counts. Local development, tests and automated browsers do not.
+- The small print on every page says this and lets anyone turn it off for their device. Keep that text accurate if you change what is counted.
 
 ### Email alerts for new reports
 A separate Cloudflare Worker in [`alerts/`](alerts/worker.ts) checks every 10 minutes and sends one email if new reports are waiting. The email gives the number waiting and a link to the admin page, not what the reports say.
