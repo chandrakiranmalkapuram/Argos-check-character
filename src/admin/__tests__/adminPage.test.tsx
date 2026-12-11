@@ -70,6 +70,36 @@ describe('admin page', () => {
     expect(await isPublic('61AB')).toBe(false);
   });
 
+  it('approves several reports at once, and takes them all back on undo', async () => {
+    await submitLocationCorrection({ voiced_location: '62AB', found_location: '62BA' }, 'client-hash-2');
+    await submitLocationCorrection({ voiced_location: '63AB', found_location: '63BA' }, 'client-hash-3');
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all 3' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 63AB to 63BA' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve 2' }));
+
+    expect(await screen.findByText('2 reports are published.')).toBeTruthy();
+    expect(await Promise.all(['61AB', '62AB', '63AB'].map(isPublic))).toEqual([true, true, false]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('checkbox', { name: 'Select all 3' })).toBeTruthy();
+    expect(await Promise.all(['61AB', '62AB'].map(isPublic))).toEqual([false, false]);
+  });
+
+  it('never changes a ticked report that a search has hidden', async () => {
+    for (const n of ['62', '63', '64']) {
+      await submitLocationCorrection({ voiced_location: `${n}AB`, found_location: `${n}BA`, details: n === '62' ? '' : 'Cold aisle' }, `client-${n}`);
+    }
+    render(<App />);
+    await signIn('admin@stockroom.test');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all 4' }));
+    fireEvent.change(screen.getByLabelText('Find a code or note'), { target: { value: 'cold' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reject 2' }));
+    expect(await screen.findByText('2 reports were rejected.')).toBeTruthy();
+    expect((await fetchModerationQueue('pending')).map(r => r.voiced_location).sort()).toEqual(['61AB', '62AB']);
+  });
+
   it('rejects a report and lists it under Rejected', async () => {
     render(<App />);
     await signIn('admin@stockroom.test');
