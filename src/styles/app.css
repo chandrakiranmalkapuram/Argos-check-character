@@ -946,6 +946,21 @@ body {
   color: var(--slate-400);
 }
 
+/* People should be able to read this, so it is darker than the rest of the small print */
+.usage-note {
+  color: var(--slate-600);
+}
+
+.usage-note-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Animations */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }

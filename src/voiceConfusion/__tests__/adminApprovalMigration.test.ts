@@ -10,6 +10,7 @@ import autoApprove from '../../../supabase/migrations/20261129000000_auto_approv
 import requireApproval from '../../../supabase/migrations/20261210000000_require_admin_approval.sql?raw';
 import addAdmins from '../../../supabase/migrations/20261210000001_admins_can_add_admins.sql?raw';
 import waitingSummary from '../../../supabase/migrations/20261210000002_waiting_report_summary.sql?raw';
+import usageCounts from '../../../supabase/migrations/20261211000000_usage_counts.sql?raw';
 import ownerRemoves from '../../../supabase/migrations/20261210000003_owner_can_remove_admins.sql?raw';
 
 const ADMIN = '11111111-1111-4111-8111-111111111111';
@@ -70,6 +71,8 @@ describe('Admin approval migration (run on top of the production sequence)', () 
     await pg.exec(waitingSummary);
     await pg.exec(ownerRemoves);
     await pg.exec(ownerRemoves);
+    await pg.exec(usageCounts);
+    await pg.exec(usageCounts);
   }, 60_000);
 
   it('keeps reports that were already published', async () => {
@@ -190,5 +193,49 @@ describe('Admin approval migration (run on top of the production sequence)', () 
     await as('authenticated', SECOND);
     await expect(pg.query('SELECT * FROM list_admins()')).rejects.toThrow(/Only admins/);
     await expect(pg.query(`SELECT grant_admin('${SECOND}')`)).rejects.toThrow(/Only admins/);
+  });
+
+  it('counts devices without letting anyone but an admin read the numbers', async () => {
+    const [one, two] = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'];
+    const summary = async () => (await pg.query<{ s: any }>('SELECT usage_summary() AS s')).rows[0].s;
+
+    await as('authenticated', ADMIN);
+    expect(await summary()).toEqual({ since: null, today: 0, last7: 0, last30: 0, total: 0, days: [] });
+
+    await as('owner');
+    await pg.query(`INSERT INTO usage_days VALUES
+      ((now() AT TIME ZONE 'Europe/London')::date - 2, '${one}', 4),
+      ((now() AT TIME ZONE 'Europe/London')::date - 40, '${two}', 1)`);
+
+    await as('anon');
+    await pg.query(`SELECT record_usage('${one}', 3)`);
+    await pg.query(`SELECT record_usage('${one}', 2)`);
+    await pg.query(`SELECT record_usage('${two}', -50)`);
+    await pg.query(`SELECT record_usage(NULL, 5)`);
+    await expect(pg.query('SELECT * FROM usage_days')).rejects.toThrow(/permission denied/);
+    await expect(pg.query('SELECT usage_summary()')).rejects.toThrow(/permission denied/);
+    await as('authenticated', SECOND); // removed above, so no longer an admin
+    await expect(pg.query('SELECT usage_summary()')).rejects.toThrow(/Only admins/);
+
+    await as('authenticated', ADMIN);
+    const res = await summary();
+    expect(res).toMatchObject({ today: 2, last7: 2, last30: 2, total: 2 });
+    expect(res.days).toHaveLength(30);
+    expect(res.days.at(-1)).toMatchObject({ devices: 2, checks: 5 });
+    expect(res.days.at(-2)).toMatchObject({ devices: 0, checks: 0 });
+    expect(res.days.at(-3)).toMatchObject({ devices: 1, checks: 4 });
+  });
+
+  it('limits how much one call or one day can add', async () => {
+    await as('anon');
+    await pg.query(`SELECT record_usage('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 999999)`);
+    await as('owner');
+    const stored = await pg.query<{ checks: number }>(`SELECT checks FROM usage_days WHERE device_id::text LIKE 'cccc%'`);
+    expect(stored.rows[0].checks).toBe(500);
+    await pg.query(`INSERT INTO usage_days SELECT (now() AT TIME ZONE 'Europe/London')::date, gen_random_uuid(), 0 FROM generate_series(1, 5000)`);
+    await as('anon');
+    await pg.query(`SELECT record_usage('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 1)`);
+    await as('owner');
+    expect((await pg.query(`SELECT 1 FROM usage_days WHERE device_id::text LIKE 'dddd%'`)).rows).toHaveLength(0);
   });
 });

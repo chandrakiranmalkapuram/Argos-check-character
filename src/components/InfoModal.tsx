@@ -1,4 +1,5 @@
 import React from 'react';
+import { UsageNote } from '../usage/UsageNote.tsx';
 import { OriginalLogo } from './OriginalLogo.tsx';
 
 interface InfoModalProps {
@@ -67,7 +68,10 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, onClose }) => {
           <div className="modal-section">
             <h4>5. Privacy & Storage</h4>
             <p>
-              All calculations run 100% locally in your web browser. No search queries or data are sent to any external server or database. Recent searches are saved only in your local browser storage.
+              Check characters are worked out in your web browser, and recent searches are saved only there. To warn about mix-ups, the site looks up the code you are checking in the shared reports database.
+            </p>
+            <p>
+              <UsageNote />
             </p>
           </div>
         </div>

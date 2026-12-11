@@ -5,6 +5,7 @@ import { AdminSignIn } from './AdminSignIn.tsx';
 import { AdminsPanel } from './AdminsPanel.tsx';
 import { ChangePasswordForm } from './ChangePasswordForm.tsx';
 import { ReviewDesk } from './ReviewDesk.tsx';
+import { UsagePanel } from './UsagePanel.tsx';
 import './admin.css';
 
 interface AdminViewProps {
@@ -14,12 +15,20 @@ interface AdminViewProps {
   counts: ReviewCounts | null;
 }
 
+type Section = 'reports' | 'admins' | 'usage';
+
+const SECTION_HEADINGS: Record<Section, { title: string; lead: string }> = {
+  reports: { title: 'Review reports', lead: 'Approved reports are visible to everyone and used in suggestions.' },
+  admins: { title: 'Admins', lead: 'Admins are the only people who sign in to this site.' },
+  usage: { title: 'Usage', lead: 'How many devices use the site, and how many codes they check.' }
+};
+
 /**
  * Admin page (#admin). What is shown here is a convenience only: the database
  * decides who may read or change unpublished reports.
  */
 export const AdminView: React.FC<AdminViewProps> = ({ currentUser, isAuthReady, counts }) => {
-  const [section, setSection] = useState<'reports' | 'admins'>('reports');
+  const [section, setSection] = useState<Section>('reports');
 
   if (!isAuthReady) {
     return <p className="admin-loading" role="status">Checking your sign-in…</p>;
@@ -49,26 +58,33 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, isAuthReady, 
     );
   }
 
-  const isAdminsOpen = section === 'admins' && currentUser.isAdmin;
+  // Moderators only review reports
+  const openSection: Section = currentUser.isAdmin ? section : 'reports';
+  const { title, lead } = SECTION_HEADINGS[openSection];
 
   return (
     <div className="admin-page">
       <div className="admin-head">
         <div>
-          <h1 className="admin-title">{isAdminsOpen ? 'Admins' : 'Review reports'}</h1>
-          <p className="admin-lead">
-            {isAdminsOpen
-              ? 'Admins are the only people who sign in to this site.'
-              : 'Approved reports are visible to everyone and used in suggestions.'}
-          </p>
+          <h1 className="admin-title">{title}</h1>
+          <p className="admin-lead">{lead}</p>
         </div>
         {currentUser.isAdmin && (
-          <button type="button" className="vc-btn vc-btn-secondary" onClick={() => setSection(isAdminsOpen ? 'reports' : 'admins')}>
-            {isAdminsOpen ? 'Back to reports' : 'Manage admins'}
-          </button>
+          <div className="admin-sections">
+            {openSection === 'reports' ? (
+              <>
+                <button type="button" className="vc-btn vc-btn-secondary" onClick={() => setSection('usage')}>Usage</button>
+                <button type="button" className="vc-btn vc-btn-secondary" onClick={() => setSection('admins')}>Manage admins</button>
+              </>
+            ) : (
+              <button type="button" className="vc-btn vc-btn-secondary" onClick={() => setSection('reports')}>Back to reports</button>
+            )}
+          </div>
         )}
       </div>
-      {isAdminsOpen ? <AdminsPanel currentEmail={currentUser.email} /> : <ReviewDesk counts={counts} />}
+      {openSection === 'admins' && <AdminsPanel currentEmail={currentUser.email} />}
+      {openSection === 'usage' && <UsagePanel />}
+      {openSection === 'reports' && <ReviewDesk counts={counts} />}
     </div>
   );
 };

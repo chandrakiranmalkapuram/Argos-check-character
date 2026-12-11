@@ -386,6 +386,164 @@
   cursor: pointer;
 }
 
+.admin-sections {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* ---------- Usage ---------- */
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.usage-totals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0.75rem 0 0;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.usage-totals > div {
+  padding: 0.875rem 1.125rem;
+}
+
+.usage-totals > div + div {
+  border-left: 1px solid var(--slate-200);
+}
+
+.usage-totals dt {
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+.usage-totals dd {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--navy-900);
+}
+
+.usage-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.usage-chart {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.usage-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.125rem 1rem;
+}
+
+.usage-chart-title {
+  font-weight: 600;
+  color: var(--slate-800);
+}
+
+.usage-chart-readout {
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+/* The top line marks the highest day */
+.usage-plot {
+  position: relative;
+  display: flex;
+  height: 150px;
+  margin-top: 1.75rem;
+  border-top: 1px solid var(--slate-200);
+  border-bottom: 1px solid var(--slate-300);
+}
+
+.usage-plot-max {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  font-size: 0.75rem;
+  color: var(--slate-600);
+}
+
+/* The whole column can be pointed at, not only the bar */
+.usage-day {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px;
+}
+
+.usage-bar {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--blue-600);
+  opacity: 0.55;
+}
+
+.usage-day.is-shown .usage-bar {
+  opacity: 1;
+}
+
+.usage-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--slate-600);
+}
+
+.usage-table summary {
+  width: fit-content;
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--blue-700);
+  cursor: pointer;
+}
+
+.usage-table table {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--slate-200);
+  text-align: left;
+  font-weight: 400;
+}
+
+.usage-table thead th {
+  font-weight: 600;
+}
+
+.usage-table :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
 /* ---------- Review ---------- */
 .review-desk {
   display: flex;
@@ -568,6 +726,10 @@
 }
 
 @media (max-width: 860px) {
+  .usage-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .admins {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
@@ -589,6 +751,22 @@
 }
 
 @media (max-width: 700px) {
+  .admin-head {
+    flex-wrap: wrap;
+  }
+
+  .usage-totals {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .usage-totals > div:nth-child(3) {
+    border-left: 0;
+  }
+
+  .usage-totals > div:nth-child(n + 3) {
+    border-top: 1px solid var(--slate-200);
+  }
+
   .admin-signin {
     grid-template-columns: 1fr;
     margin: 0;
