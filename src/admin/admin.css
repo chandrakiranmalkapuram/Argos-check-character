@@ -644,6 +644,57 @@
   border-top: 1px solid var(--slate-200);
 }
 
+/* ---------- Deciding several at once ---------- */
+.review-several {
+  position: sticky;
+  z-index: 10;
+  /* Below the site header, and below the lights that hang from it at Christmas */
+  top: calc(70px + var(--lights-height, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 60px;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.review-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--slate-800);
+  cursor: pointer;
+}
+
+.review-tick input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--blue-700);
+  cursor: inherit;
+}
+
+.review-several-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.review-several-actions .vc-btn {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+}
+
+.review-row--tick {
+  grid-template-columns: 22px 300px minmax(0, 1fr) 124px;
+}
+
 .review-facts p {
   margin: 0;
 }
@@ -741,12 +792,44 @@
     padding: 1rem;
   }
 
+  .review-row--tick {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .review-row--tick > :is(.review-facts, .review-actions) {
+    grid-column: 1 / -1;
+  }
+
   .review-actions {
     flex-direction: row;
   }
 
   .review-actions .vc-btn {
     flex: 1;
+  }
+}
+
+/* The site header scrolls away on phones */
+@media (max-width: 600px) {
+  .review-several {
+    top: 0;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+  }
+
+  /* Tight enough to stay on one line, so ticking a box never moves the list */
+  .review-several .review-tick {
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .review-several-actions {
+    gap: 0.375rem;
+  }
+
+  .review-several-actions .vc-btn {
+    padding: 0.5rem 0.625rem;
+    font-size: 0.875rem;
   }
 }
 
