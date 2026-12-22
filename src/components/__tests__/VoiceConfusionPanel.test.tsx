@@ -857,10 +857,10 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
       isUnverifiedTruncated: false
     };
 
-    it('predicts S8AM for 58AM from the FIVE/SECURITY report, labelled as a prediction, with a one-tap report', async () => {
+    it('predicts S8KM for 58KM from the FIVE/SECURITY report, labelled as a prediction, with a one-tap report', async () => {
       vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue(noReports);
       const onReportMixUp = vi.fn();
-      const { container } = render(<VoiceConfusionPanel currentLocation="58AM" debounceMs={0} onReportMixUp={onReportMixUp} />);
+      const { container } = render(<VoiceConfusionPanel currentLocation="58KM" debounceMs={0} onReportMixUp={onReportMixUp} />);
 
       const section = await waitFor(() => {
         const el = container.querySelector('.vc-section--predicted') as HTMLElement;
@@ -868,12 +868,12 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
         return el;
       });
       expect(within(section).getByText(/Predicted from reported patterns \(1\)/)).toBeTruthy();
-      expect(within(section).getByText(/The headset could take 58AM as S8AM/)).toBeTruthy();
+      expect(within(section).getByText(/The headset could take 58KM as S8KM/)).toBeTruthy();
       expect(within(section).getByText(/57DI → S7DI/)).toBeTruthy();
       expect(section.closest('details')).toBeNull();
 
-      fireEvent.click(within(section).getByRole('button', { name: /Seen it\? Report S8AM → 58AM/ }));
-      expect(onReportMixUp).toHaveBeenCalledWith('S8AM', '58AM');
+      fireEvent.click(within(section).getByRole('button', { name: /Seen it\? Report S8KM → 58KM/ }));
+      expect(onReportMixUp).toHaveBeenCalledWith('S8KM', '58KM');
     });
 
     it('flags same-check-character predictions as ones the headset will not catch', async () => {
@@ -886,10 +886,10 @@ describe('Milestone 6: VoiceConfusionPanel Component', () => {
     it('does not predict a mix-up that is already reported for the location', async () => {
       vi.spyOn(adapterModule, 'fetchEvidenceForLocation').mockResolvedValue({
         ...noReports,
-        reports: [baseReport({ voiced_location: '58AM', found_location: 'S8AM', provenance: 'community_submitted' })]
+        reports: [baseReport({ voiced_location: '58KM', found_location: 'S8KM', provenance: 'community_submitted' })]
       });
-      const { container } = render(<VoiceConfusionPanel currentLocation="58AM" debounceMs={0} />);
-      await waitFor(() => expect(screen.getByText(/Reported location S8AM/)).toBeTruthy());
+      const { container } = render(<VoiceConfusionPanel currentLocation="58KM" debounceMs={0} />);
+      await waitFor(() => expect(screen.getByText(/Reported location S8KM/)).toBeTruthy());
       expect(container.querySelector('.vc-section--predicted')).toBeNull();
     });
   });

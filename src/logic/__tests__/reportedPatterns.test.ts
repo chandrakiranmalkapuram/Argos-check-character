@@ -20,6 +20,10 @@ describe('predictions from reported patterns', () => {
     expect(others('44GA')).toContain('Z44A'); // GOLF -> BULK
     expect(others('03AD')).toContain('J3AD'); // ZERO -> JEWELLERY
     expect(others('14BC')).toContain('14C-'); // BRAVO -> BEFORE
+    expect(others('07AZ')).toContain('07PZ'); // ALPHA -> PAPA
+    expect(others('07PZ')).toContain('07AZ');
+    expect(others('06GB')).toContain('Z06G'); // BRAVO at the end -> BULK at the start
+    expect(others('Z01B')).toContain('Z10B'); // bulk digits swapped
   });
 
   it('says which side the searched code is on and builds the pair the way it would be reported', () => {
@@ -29,13 +33,19 @@ describe('predictions from reported patterns', () => {
     expect(asHeard).toMatchObject({ searchedIs: 'heard', heardCode: 'S8AM', realCode: '58AM' });
   });
 
+  it('never changes the check character when bulk digits are swapped', () => {
+    const swapped = predictFromReportedPatterns('Z37Z').find(p => p.location === 'Z73Z')!;
+    expect(swapped).toMatchObject({ sameCheckChar: true, checkChar: 'GOLF' });
+    expect(others('Z11B')).not.toContain('Z11B');
+  });
+
   it('lists same-check-character predictions first', () => {
     const preds = predictFromReportedPatterns('03AD');
     expect(preds[0]).toMatchObject({ location: 'J3AD', sameCheckChar: true, checkChar: 'INDIA' });
   });
 
   it('only ever returns valid codes different from the searched one', () => {
-    for (const code of ['58AM', 'S8AM', '37GZ', 'Z37Z', '21GH', '27GO', '26ZF', '28BX', '28X-', '07BB', 'J1PG']) {
+    for (const code of ['58AM', 'S8AM', '37GZ', 'Z37Z', '21GH', '27GO', '26ZF', '28BX', '28X-', '07BB', 'J1PG', '40AO', '41EB', 'Z41E', 'Z06S']) {
       for (const p of predictFromReportedPatterns(code)) {
         expect(p.location).not.toBe(code);
         expect(calculateStoreCheckChar(p.location).isValid).toBe(true);
@@ -44,7 +54,7 @@ describe('predictions from reported patterns', () => {
   });
 
   it('returns nothing for codes no pattern applies to, or invalid input', () => {
-    expect(predictFromReportedPatterns('10AK')).toEqual([]);
+    expect(predictFromReportedPatterns('10KK')).toEqual([]);
     expect(predictFromReportedPatterns('CA01')).toEqual([]);
     expect(predictFromReportedPatterns('')).toEqual([]);
     expect(predictFromReportedPatterns('ZZZZ')).toEqual([]);

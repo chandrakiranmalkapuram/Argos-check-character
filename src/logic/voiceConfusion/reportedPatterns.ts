@@ -91,6 +91,31 @@ export const REPORTED_PATTERNS: readonly ReportedPattern[] = [
     toReal: swap(/^3(\d)C([A-Z])$/, m => `2${m[1]}Z${m[2]}`)
   },
   {
+    id: 'alpha-papa',
+    description: 'ALPHA taken as PAPA',
+    example: '40AO → 40PO',
+    basis: 'picker_report',
+    toHeard: swap(/^(\d{2})A([A-Z])$/, m => `${m[1]}P${m[2]}`),
+    toReal: swap(/^(\d{2})P([A-Z])$/, m => `${m[1]}A${m[2]}`)
+  },
+  {
+    id: 'bravo-end-bulk',
+    description: 'BRAVO at the end taken as BULK at the start',
+    example: '41EB → Z41E',
+    basis: 'picker_report',
+    toHeard: swap(/^(\d{2}[A-Z])B$/, m => `Z${m[1]}`),
+    toReal: swap(/^Z(\d{2}[A-Z])$/, m => `${m[1]}B`)
+  },
+  {
+    // Both digits count the same towards the check character, so this never changes it
+    id: 'bulk-digit-swap',
+    description: 'The two digits of a bulk code swapped',
+    example: 'Z06S → Z60S',
+    basis: 'picker_report',
+    toHeard: swap(/^Z(\d)(\d)([A-Z])$/, m => (m[1] === m[2] ? '' : `Z${m[2]}${m[1]}${m[3]}`)),
+    toReal: swap(/^Z(\d)(\d)([A-Z])$/, m => (m[1] === m[2] ? '' : `Z${m[2]}${m[1]}${m[3]}`))
+  },
+  {
     id: 'zero-security',
     description: 'ZERO taken as SECURITY',
     example: '01PG → S1PG',
