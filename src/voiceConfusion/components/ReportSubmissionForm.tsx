@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { VoiceConfusionReason } from '../types.ts';
 import { VOICE_CONFUSION_REASONS } from '../types.ts';
 import { validateReportSubmission } from '../validation.ts';
 import { normaliseLocationCode, detectAmbiguousCharacters } from '../normalizer.ts';
 import { submitLocationCorrection, isPersistenceConfigured, REPORT_AWAITING_REVIEW_MESSAGE } from '../service.ts';
 import { ReportPreviewModal } from './ReportPreviewModal.tsx';
+import { reportCheckCharacter, sharedCheckCharacter } from '../reportCheckCharacter.ts';
 
 interface ReportSubmissionFormProps {
   /** Called with the reported codes and the outcome message once the report is saved. */
@@ -38,6 +39,34 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
   // Ambiguity detection for character clarity (O vs 0, I vs 1)
   const voicedAmbiguity = detectAmbiguousCharacters(voicedLocation);
   const foundAmbiguity = detectAmbiguousCharacters(foundLocation);
+
+  // Check characters, shown in each box. When both codes give the same one,
+  // "Similar check-character result" is picked for the picker. If the codes
+  // change so they no longer match, the earlier choice comes back, but only
+  // if the form made that pick (a choice the picker made stays).
+  const voicedCheck = reportCheckCharacter(voicedLocation);
+  const foundCheck = reportCheckCharacter(foundLocation);
+  const sharedCheck = sharedCheckCharacter(voicedLocation, foundLocation);
+  const reasonBeforeAutoPick = useRef<VoiceConfusionReason | null>(null);
+
+  useEffect(() => {
+    if (sharedCheck) {
+      setReason(current => {
+        if (current === 'similar_check_character') return current;
+        reasonBeforeAutoPick.current = current;
+        return 'similar_check_character';
+      });
+    } else if (reasonBeforeAutoPick.current) {
+      const previous = reasonBeforeAutoPick.current;
+      reasonBeforeAutoPick.current = null;
+      setReason(current => (current === 'similar_check_character' ? previous : current));
+    }
+  }, [sharedCheck]);
+
+  const chooseReason = (value: VoiceConfusionReason) => {
+    reasonBeforeAutoPick.current = null;
+    setReason(value);
+  };
 
   const handleOpenPreview = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +145,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
       setVoicedLocation('');
       setFoundLocation('');
       setReason('similar_sounding');
+      reasonBeforeAutoPick.current = null;
       setDetails('');
       setHoneyTrap('');
       setErrors({});
@@ -254,25 +284,36 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
             <label htmlFor="voiced-location-input" className="vc-form-label">
               <span>Code the headset said or heard <span style={{ color: 'var(--rose-500)' }}>*</span></span>
             </label>
-            <input
-              id="voiced-location-input"
-              type="text"
-              className={`vc-input vc-input-code ${errors.voiced_location ? 'has-error' : ''}`}
-              placeholder="e.g. S2GH"
-              value={voicedLocation}
-              onChange={e => {
-                setVoicedLocation(e.target.value.toUpperCase());
-                if (errors.voiced_location) {
-                  setErrors(prev => {
-                    const next = { ...prev };
-                    delete next.voiced_location;
-                    return next;
-                  });
-                }
-              }}
-              maxLength={10}
-              required
-            />
+            <div className="vc-code-field">
+              <input
+                id="voiced-location-input"
+                aria-describedby={voicedCheck ? 'voiced-location-check' : undefined}
+                type="text"
+                className={`vc-input vc-input-code ${voicedCheck ? 'has-check' : ''} ${errors.voiced_location ? 'has-error' : ''}`}
+                placeholder="e.g. S2GH"
+                value={voicedLocation}
+                onChange={e => {
+                  setVoicedLocation(e.target.value.toUpperCase());
+                  if (errors.voiced_location) {
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.voiced_location;
+                      return next;
+                    });
+                  }
+                }}
+                maxLength={10}
+                required
+              />
+              {voicedCheck && (
+                <span
+                  id="voiced-location-check"
+                  className={`vc-code-check ${sharedCheck ? 'is-same' : ''}`}
+                >
+                  <span className="vc-code-check-label">Check </span>{voicedCheck}
+                </span>
+              )}
+            </div>
             {errors.voiced_location && (
               <div className="vc-error-msg">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -295,25 +336,36 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
             <label htmlFor="found-location-input" className="vc-form-label">
               <span>The real shelf <span style={{ color: 'var(--rose-500)' }}>*</span></span>
             </label>
-            <input
-              id="found-location-input"
-              type="text"
-              className={`vc-input vc-input-code ${errors.found_location ? 'has-error' : ''}`}
-              placeholder="e.g. 21GH"
-              value={foundLocation}
-              onChange={e => {
-                setFoundLocation(e.target.value.toUpperCase());
-                if (errors.found_location) {
-                  setErrors(prev => {
-                    const next = { ...prev };
-                    delete next.found_location;
-                    return next;
-                  });
-                }
-              }}
-              maxLength={10}
-              required
-            />
+            <div className="vc-code-field">
+              <input
+                id="found-location-input"
+                aria-describedby={foundCheck ? 'found-location-check' : undefined}
+                type="text"
+                className={`vc-input vc-input-code ${foundCheck ? 'has-check' : ''} ${errors.found_location ? 'has-error' : ''}`}
+                placeholder="e.g. 21GH"
+                value={foundLocation}
+                onChange={e => {
+                  setFoundLocation(e.target.value.toUpperCase());
+                  if (errors.found_location) {
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.found_location;
+                      return next;
+                    });
+                  }
+                }}
+                maxLength={10}
+                required
+              />
+              {foundCheck && (
+                <span
+                  id="found-location-check"
+                  className={`vc-code-check ${sharedCheck ? 'is-same' : ''}`}
+                >
+                  <span className="vc-code-check-label">Check </span>{foundCheck}
+                </span>
+              )}
+            </div>
             {errors.found_location && (
               <div className="vc-error-msg">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -331,6 +383,13 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
             )}
           </div>
         </div>
+
+        {sharedCheck && (
+          <p className="vc-same-check-note" role="status">
+            Both codes have check character <strong>{sharedCheck}</strong>, so the headset won&apos;t catch the mix-up.
+            We picked &ldquo;Similar check-character result&rdquo; for you.
+          </p>
+        )}
 
         {/* General Form Error */}
         {errors.general && (
@@ -361,7 +420,7 @@ export const ReportSubmissionForm: React.FC<ReportSubmissionFormProps> = ({
                     name="reason"
                     value={item.value}
                     checked={reason === item.value}
-                    onChange={() => setReason(item.value)}
+                    onChange={() => chooseReason(item.value)}
                     style={{ accentColor: 'var(--blue-600)' }}
                   />
                   <span>{item.label}</span>
