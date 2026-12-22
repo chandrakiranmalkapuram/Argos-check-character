@@ -50,7 +50,7 @@ describe('mobile calculator layout and disclosures', () => {
 
     expect(stackQueries.getByTestId('check-character-display').textContent).toBe('NOVEMBER');
     expect(stackQueries.getByText(/ONE ZERO ALPHA KILO/)).toBeTruthy();
-    expect(await stackQueries.findByRole('button', { name: /Voice confusion: 1 close sound-alike · 14 possible · Tap to review/i })).toBeTruthy();
+    expect(await stackQueries.findByRole('button', { name: /Voice confusion: 1 predicted · 1 close sound-alike · 14 possible · Tap to review/i })).toBeTruthy();
   });
 
   it('renders the result breakdown as a collapsed native details disclosure', async () => {
@@ -76,7 +76,7 @@ describe('mobile calculator layout and disclosures', () => {
     render(<VoiceConfusionPanel currentLocation="10AK" debounceMs={0} />);
 
     const summary = await screen.findByRole('button', {
-      name: 'Voice confusion: 1 close sound-alike · 14 possible · Tap to review'
+      name: 'Voice confusion: 1 predicted · 1 close sound-alike · 14 possible · Tap to review'
     });
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(summary);
